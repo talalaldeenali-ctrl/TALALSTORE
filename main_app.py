@@ -1958,20 +1958,6 @@ if st.session_state.get('logged_in', False):
                             st.error(f"خطأ أثناء تنفيذ المرتجع: {return_err}")
                 else:
                     st.warning(t("No outgoing invoice found with this number.", "لم يتم العثور على أي فاتورة صرف تحمل هذا الرقم في النظام."))
-
-             
-    # ======================================
-        # ==============================
-        # =========================================================
-# =========================================================
-# القسم الأول: إدارة الفواتير والطباعة
-# =========================================================
-    # =========================================================
-    # القسم الأول: إدارة الفواتير والطباعة (يبدأ بـ 4 مسافات)
-    # =========================================================
-    # =========================================================
-    # القسم الأول: إدارة الفواتير والطباعة (مطابق للتصميم المرفق)
-    # =========================================================
     elif menu_key == "invoice_mgmt":
         st.header(t("📄 Invoice Management", "📄 إدارة الفواتير"))
         
@@ -1994,18 +1980,13 @@ if st.session_state.get('logged_in', False):
                 if conn:
                     c = conn.cursor(dictionary=True)
                     try:
-                        c.execute("""
-                            SELECT * FROM transactions 
-                            WHERE doc_no = %s 
-                            ORDER BY id ASC
-                        """, (int(search_doc),))
+                        c.execute("SELECT * FROM transactions WHERE doc_no = %s ORDER BY id ASC", (int(search_doc),))
                         results = c.fetchall()
                         st.session_state["last_invoice_search"] = results
                     finally:
                         c.close()
                         conn.close()
 
-        # ✅ عرض النتائج وتجهيز الفاتورة بنفس التصميم المطلوب
         results = st.session_state.get("last_invoice_search", [])
         
         if results:
@@ -2013,204 +1994,72 @@ if st.session_state.get('logged_in', False):
             st.dataframe(df_res, use_container_width=True)
             
             first_row = results[0]
-            # تنسيق رقم السند ليظهر بـ 4 أرقام مثل 0487
+            
             raw_doc = str(first_row.get('doc_no', ''))
-            doc_no = raw_doc.zfill(4) if raw_doc.isdigit() else raw_doc
+            formatted_doc_no = raw_doc.zfill(4) if raw_doc.isdigit() else raw_doc
             
-            # استخراج التاريخ فقط بدون الوقت ليطابق 2026-12-08
-            raw_date = str(first_row.get('date', ''))
-            inv_date = raw_date.split(' ')[0] if ' ' in raw_date else raw_date
+            recipient_val = str(first_row.get('person') or first_row.get('supplier') or '')
+            project_val = str(first_row.get('project') or '')
             
-            project_name = first_row.get('project', '-')
-            # جلب المستلم من عمود person أو supplier حسب نوع الحركة
-            recipient_name = first_row.get('person') or first_row.get('supplier') or '-'
-            
-            # تحديد العنوان حسب نوع الحركة (صرف أو استلام)
             is_in = first_row.get('type') == 'IN'
-            note_title = "Receipt Note" if is_in else "Issue Note"
-            party_en = "Supplier" if is_in else "Recipient"
-            party_ar = "المورد" if is_in else "المستلم"
+            pdf_title = "Receipt Note" if is_in else "Issue Note"
             
-            # بناء صفوف المواد
-            rows_html = ""
-            for row in results:
-                qty = float(row.get('qty', 0))
-                unit = row.get('unit', 'EA')
-                row_proj = row.get('project', project_name)
-                rows_html += f"""
-                <tr>
-                    <td>{row.get('code', '')}</td>
-                    <td class="item-col">{row.get('item', '')}</td>
-                    <td>{unit}</td>
-                    <td>{qty:.2f}</td>
-                    <td>{row_proj}</td>
-                </tr>
-                """
-            
-            # إضافة صفوف فارغة لإكمال الشكل الجمالي للجدول (ليكون الحد الأدنى 8 صفوف كما في الصورة)
-            empty_rows_count = max(0, 8 - len(results))
-            for _ in range(empty_rows_count):
-                rows_html += """
-                <tr class="empty-row">
-                    <td>&nbsp;</td>
-                    <td>&nbsp;</td>
-                    <td>&nbsp;</td>
-                    <td>&nbsp;</td>
-                    <td>&nbsp;</td>
-                </tr>
-                """
+            cart_items_for_pdf = []
+            for r in results:
+                cart_items_for_pdf.append({
+                    'code': r.get('code', ''),
+                    'item': r.get('item', ''),
+                    'unit': r.get('unit', ''),
+                    'qty': r.get('qty', 0),
+                    'project': r.get('project', project_val)
+                })
                 
-            # قالب HTML مطابق تماماً لتصميم Al Rajhi Warehouse
-            invoice_html = f"""
-            <!DOCTYPE html>
-            <html lang="en">
-            <head>
-                <meta charset="UTF-8">
-                <title>{note_title} - {doc_no}</title>
-                <style>
-                    body {{
-                        font-family: 'Segoe UI', Arial, Tahoma, sans-serif;
-                        margin: 0;
-                        padding: 20px;
-                        color: #111;
-                        background: #fff;
-                    }}
-                    .page-container {{
-                        max-width: 800px;
-                        margin: auto;
-                        padding: 30px 40px;
-                        position: relative;
-                        min-height: 950px;
-                        box-sizing: border-box;
-                    }}
-                    .top-header {{
-                        display: flex;
-                        align-items: center;
-                        justify-content: space-between;
-                        margin-bottom: 25px;
-                    }}
-                    .logo-box {{
-                        display: flex;
-                        align-items: center;
-                        gap: 10px;
-                        color: #17496d;
-                    }}
-                    .logo-text-main {{
-                        font-size: 22px;
-                        font-weight: 900;
-                        letter-spacing: 0.5px;
-                        line-height: 1;
-                    }}
-                    .logo-text-sub {{
-                        font-size: 10px;
-                        color: #2b6cb0;
-                        font-weight: 600;
-                    }}
-                    .warehouse-title {{
-                        font-size: 22px;
-                        color: #17496d;
-                        font-weight: 500;
-                        text-align: center;
-                        flex-grow: 1;
-                        margin-right: 120px;
-                    }}
-                    .note-title {{
-                        text-align: center;
-                        font-size: 21px;
-                        color: #17496d;
-                        font-weight: 600;
-                        margin: 20px 0 25px 0;
-                    }}
-                    .meta-table {{
-                        width: 100%;
-                        border-collapse: collapse;
-                        margin-bottom: 30px;
-                    }}
-                    .meta-table td {{
-                        padding: 10px 5px;
-                        border-bottom: 1px solid #d9d9d9;
-                        font-size: 14px;
-                    }}
-                    .meta-en {{
-                        text-align: left;
-                        width: 25%;
-                        color: #222;
-                    }}
-                    .meta-val {{
-                        text-align: center;
-                        width: 50%;
-                        font-weight: 500;
-                        color: #000;
-                    }}
-                    .meta-ar {{
-                        text-align: right;
-                        width: 25%;
-                        direction: rtl;
-                        color: #222;
-                    }}
-                    .items-table {{
-                        width: 100%;
-                        border-collapse: collapse;
-                        margin-top: 10px;
-                    }}
-                    .items-table th {{
-                        background-color: #164863;
-                        color: #ffffff;
-                        padding: 8px 6px;
-                        font-size: 13px;
-                        font-weight: 600;
-                        border: 1px solid #164863;
-                        text-align: center;
-                    }}
-                    .items-table td {{
-                        border: 1px solid #cccccc;
-                        padding: 8px 6px;
-                        font-size: 13px;
-                        text-align: center;
-                        color: #111;
-                    }}
-                    .items-table td.item-col {{
-                        font-weight: 500;
-                        line-height: 1.4;
-                    }}
-                    .empty-row td {{
-                        height: 22px;
-                    }}
-                    .signature-section {{
-                        margin-top: 60px;
-                        text-align: right;
-                        direction: rtl;
-                        font-size: 15px;
-                        font-weight: bold;
-                    }}
-                    .sig-line {{
-                        display: inline-block;
-                        width: 280px;
-                        border-bottom: 1px solid #000;
-                        margin-left: 8px;
-                    }}
-                    .footer-watermark {{
-                        position: absolute;
-                        bottom: 20px;
-                        left: 0;
-                        right: 0;
-                        text-align: center;
-                        color: #cccccc;
-                        font-size: 18px;
-                        font-weight: bold;
-                        letter-spacing: 1px;
-                    }}
-                    @media print {{
-                        .no-print {{ display: none !important; }}
-                        body {{ padding: 0; }}
-                        .page-container {{ width: 100%; max-width: 100%; min-height: 98vh; }}
-                    }}
-                </style>
-            </head>
-            <body>
-                <div class="no-print" style="text-align: center; margin-bottom: 15px; padding: 10px; background: #f4f6f9; border-radius: 6px;">
+            pdf_buffer = generate_issue_pdf_web(
+                recipient=recipient_val,
+                project=project_val,
+                doc_no=formatted_doc_no,
+                title=pdf_title,
+                cart_items_list=cart_items_for_pdf
+            )
+            
+            st.divider()
+            if pdf_buffer:
+                pdf_bytes = pdf_buffer.getvalue() if hasattr(pdf_buffer, 'getvalue') else pdf_buffer
+                
+                st.download_button(
+                    label=t(f"📥 Download PDF Invoice ({formatted_doc_no})", f"📥 تحميل الفاتورة بصيغة PDF ({formatted_doc_no})"),
+                    data=pdf_bytes,
+                    file_name=f"{pdf_title.replace(' ', '_')}_{formatted_doc_no}.pdf",
+                    mime="application/pdf",
+                    type="primary",
+                    use_container_width=True
+                )
+                
+                import base64
+                base64_pdf = base64.b64encode(pdf_bytes).decode('utf-8')
+                pdf_display = f'<iframe src="data:application/pdf;base64,{base64_pdf}" width="100%" height="800" type="application/pdf"></iframe>'
+                with st.expander(t("👁️ Preview PDF Invoice", "👁️ معاينة الفاتورة هنا"), expanded=True):
+                    st.markdown(pdf_display, unsafe_allow_html=True)
+            else:
+                st.error(t("Failed to generate PDF.", "حدث خطأ أثناء توليد ملف الـ PDF."))
 
-    # =========================================================
+        elif search_doc and search_doc.strip().isdigit():
+            st.info(t("No records found for this invoice.", "لا توجد سجلات لهذا الرقم."))
+
+        st.divider()
+        st.subheader(t("⚙️ System Settings", "⚙️ إعدادات النظام"))
+        if st.session_state.get('user_role') == 'admin':
+            with st.expander(t("⚠️ Danger Zone: Reset Invoice Counter", "⚠️ منطقة العمليات الحساسة: إعادة ضبط عداد الفواتير")):
+                if st.button(t("🔄 Reset Invoice Counter to 01", "🔄 إعادة ضبط الترقيم إلى 01"), type="secondary"):
+                    set_setting("last_inv", "0")
+                    st.warning(t("Counter reset to 0. Next invoice will be 01.", "تم تصفير العداد إلى 0. الفاتورة القادمة ستكون رقم 01."))
+                    st.rerun()
+        else:
+            st.info(t("Settings options are for admins only.", "خيارات الإعدادات مخصصة للمسؤولين فقط."))
+
+
+             
+     # =========================================================
    # 📥 1. تقرير الوارد (إضافات المخزن)
         # =========================================================
         if report_type == t("Incoming Logistics (IN)", "تقرير الوارد (إضافات المخزن)"):
