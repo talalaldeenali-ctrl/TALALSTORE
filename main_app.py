@@ -2057,6 +2057,38 @@ if st.session_state.get('logged_in', False):
         else:
             st.info(t("Settings options are for admins only.", "خيارات الإعدادات مخصصة للمسؤولين فقط."))
 
+        else:
+            st.info(t("Settings options are for admins only.", "خيارات الإعدادات مخصصة للمسؤولين فقط."))
+
+    # =========================================================
+    # ⚠️ تأكد من وجود هذا الجزء قبل السطر 2065 مباشرة
+    # =========================================================
+    elif menu_key == "reports":
+        st.header(t("📊 Reports & Analytics", "📊 التقارير والتحليلات"))
+        
+        user_projects = get_user_projects(st.session_state['username'])
+        project_options = [t("All Projects", "كل المشاريع")] + user_projects
+        selected_project = st.selectbox(t("Filter by Project", "تصفية حسب المشروع"), project_options)
+        
+        report_type = st.selectbox(
+            t("Select Report Type", "اختر نوع التقرير"),
+            [
+                t("Incoming Logistics (IN)", "تقرير الوارد (إضافات المخزن)"),
+                t("Outgoing Transactions (OUT)", "تقرير الصادر (حركات الصرف)")
+            ]
+        )
+        st.divider()
+
+        if selected_project == t("All Projects", "كل المشاريع"):
+            project_filter = ""
+            params = ()
+        else:
+            simple_name = selected_project.split(' ')[0].strip()
+            project_filter = "AND project LIKE %s"
+            params = (f"%{simple_name}%",)
+
+        # السطر 2065 لديك يبدأ من هنا (بـ 8 مسافات):
+        if report_type == t("Incoming Logistics (IN)", "تقرير الوارد (إضافات المخزن)"):
 
              
      # =========================================================
