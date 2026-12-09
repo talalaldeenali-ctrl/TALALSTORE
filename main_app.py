@@ -2138,69 +2138,70 @@ if st.session_state.get('logged_in', False):
             st.info(t("Settings options are for admins only.", "خيارات الإعدادات مخصصة للمسؤولين فقط."))
 
     # =========================================================
-    # القسم الثاني: التقارير والتحليلات (يبدأ بـ 4 مسافات أيضاً)
-    # =========================================================
-    elif menu_key == "reports":
-        st.header(t("📊 Reports & Analytics", "📊 التقارير والتحليلات"))
-        
-        user_projects = get_user_projects(st.session_state['username'])
-        project_options = [t("All Projects", "كل المشاريع")] + user_projects
-        selected_project = st.selectbox(t("Filter by Project", "تصفية حسب المشروع"), project_options)
-        
-        report_type = st.selectbox(
-            t("Select Report Type", "اختر نوع التقرير"),
-            [
-                t("Incoming Logistics (IN)", "تقرير الوارد (إضافات المخزن)"),
-                t("Outgoing Transactions (OUT)", "تقرير الصادر (حركات الصرف)")
-            ]
-        )
-        st.divider()
-
-        if selected_project == t("All Projects", "كل المشاريع"):
-            project_filter = ""
-            params = ()
-        else:
-            simple_name = selected_project.split(' ')[0].strip()
-            project_filter = "AND project LIKE %s"
-            params = (f"%{simple_name}%",)
-
-        # 📥 1. تقرير الوارد (يبدأ بـ 8 مسافات)
+   # 📥 1. تقرير الوارد (إضافات المخزن)
+        # =========================================================
         if report_type == t("Incoming Logistics (IN)", "تقرير الوارد (إضافات المخزن)"):
             st.subheader(f"📥 {report_type} - {selected_project}")
+            
             query = f"""
-                SELECT 
-                    date as 'التاريخ', 
+                SELECT date as 'التاريخ', doc_no as 'رقم المستند', code as 'الكود', 
+                       item as 'المادة', qty as 'الكمية', price as 'السعر', 
+                       project as 'المشروع', supplier as 'المورد'
+                FROM transactions 
+                WHERE type='IN' {project_filter} 
+                ORDER BY date DESC
+            """
+            
+            try:
+                df_in = pd.read_sql(query, engine, params=params)
+                
+                if not df_in.empty:
+                    st.dataframe(df_in, use_container_width=True)
+                    
+                    # 🟢 تصدير إلى Excel باستخدام التوافقية السحابية المدمجة
+                    buffer_excel = io.BytesIO()
+                    with pd.ExcelWriter(buffer_excel, engine='xlsxwriter') as writer:
+                        df_in.to_excel(writer, sheet_name='Incoming_Report', index=False)
+                    
+                    st.download_button(
+                        label="📥 تصدير تقرير الوارد الحالي إلى Excel",
+                        data=buffer_excel.getvalue(),
+                        file_name=f"Incoming_Report_{selected_project}.xlsx",
+                        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        use_container_width=True
+                    )
+                else:
+                    st.info(t("No incoming records found", "لا توجد سجلات وارد لهذا المشروع"))
+            except Exception as e:
+                st.error(f"خطأ في قاعدة البيانات: {e}")
 
-
-
-
-        # 📤 2. تقرير الصادر (حركات الصرف)
+        # =========================================================
+        # =========================================================
+        # 📤 2. تقرير الصادر (حركات الصرف) - النسخة المعتمدة النهائية
         # =========================================================
         elif report_type == t("Outgoing Transactions (OUT)", "تقرير الصادر (حركات الصرف)"):
             st.subheader(f"📤 {report_type} - {selected_project}")
             
+            # استعلام يقرأ العمود الصحيح 'person' ويحسب الإجمالي بدقة من قاعدة البيانات
             query = f"""
-                SELECT 
-                    date as 'التاريخ', 
-                    doc_no as 'رقم المستند', 
-                    code as 'الكود', 
-                    item as 'المادة', 
-                    qty as 'الكمية', 
-                    price as 'السعر', 
-                    project as 'المشروع',
-                    person as 'اسم المستلم', 
-                    (qty * price) as 'total'
+                SELECT date as 'التاريخ', doc_no as 'رقم المستند', code as 'الكود', 
+                       item as 'المادة', qty as 'الكمية', price as 'السعر', 
+                       person as 'اسم المستلم', project as 'المشروع',
+                       (qty * price) as 'total'
                 FROM transactions 
                 WHERE type='OUT' {project_filter} 
                 ORDER BY date DESC
             """
+            
             try:
                 df_out = pd.read_sql(query, engine, params=params)
+                
                 if not df_out.empty:
+                    # تعديل اسم عمود الإجمالي للعربية في العرض فقط
                     df_display = df_out.rename(columns={'total': 'الإجمالي'})
                     st.dataframe(df_display, use_container_width=True)
                     
-                    # تصدير إلى Excel
+                    # 🟢 تصدير التقرير الرسمي الشامل إلى Excel
                     buffer_excel = io.BytesIO()
                     with pd.ExcelWriter(buffer_excel, engine='xlsxwriter') as writer:
                         df_out.to_excel(writer, sheet_name='Outgoing_Report', index=False)
@@ -2217,6 +2218,7 @@ if st.session_state.get('logged_in', False):
             except Exception as e:
                 st.error(f"خطأ في قاعدة البيانات: {e}")
        
+     
     elif menu_key == "import_export":
         st.header(t("📥 Import & Export Data", "📥 استيراد وتصدير البيانات"))
 
