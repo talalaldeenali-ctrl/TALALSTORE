@@ -1963,6 +1963,9 @@ if st.session_state.get('logged_in', False):
     # ======================================
         # ==============================
         # =========================================================
+# =========================================================
+# القسم الأول: إدارة الفواتير والطباعة
+# =========================================================
 elif menu_key == "invoice_mgmt":
     st.header(t("📄 Invoice Management", "📄 إدارة الفواتير"))
     
@@ -2003,7 +2006,6 @@ elif menu_key == "invoice_mgmt":
         df_res = pd.DataFrame(results)
         st.dataframe(df_res, use_container_width=True)
         
-        # استخراج البيانات الأساسية للفاتورة من أول سجل
         first_row = results[0]
         doc_no = first_row.get('doc_no', '')
         inv_date = first_row.get('date', '')
@@ -2011,7 +2013,6 @@ elif menu_key == "invoice_mgmt":
         supplier_name = first_row.get('supplier', '-')
         trans_type = "سند استلام (وارد)" if first_row.get('type') == 'IN' else "سند صرف (صادر)"
         
-        # بناء صفوف الجدول وحساب الإجمالي
         rows_html = ""
         grand_total = 0.0
         for idx, row in enumerate(results, 1):
@@ -2030,7 +2031,6 @@ elif menu_key == "invoice_mgmt":
             </tr>
             """
             
-        # تصميم قالب الفاتورة القابل للطباعة (HTML)
         invoice_html = f"""
         <!DOCTYPE html>
         <html lang="ar" dir="rtl">
@@ -2107,7 +2107,6 @@ elif menu_key == "invoice_mgmt":
         st.divider()
         st.subheader(t("🖨️ Print Preview", "🖨️ معاينة وطباعة الفاتورة"))
         
-        # زر لتحميل الفاتورة كملف HTML جاهز للطباعة
         st.download_button(
             label=t("🖨️ Download Printable Invoice (Open & Print)", "🖨️ تحميل الفاتورة للطباعة (افتح الملف واضغط طباعة)"),
             data=invoice_html.encode('utf-8'),
@@ -2117,12 +2116,53 @@ elif menu_key == "invoice_mgmt":
             use_container_width=True
         )
         
-        # عرض معاينة حية للفاتورة داخل التطبيق
         with st.expander(t("👁️ Show Invoice Preview", "👁️ عرض معاينة الفاتورة هنا")):
             st.components.v1.html(invoice_html, height=600, scrolling=True)
 
     elif search_doc and search_doc.strip().isdigit():
         st.info(t("No records found for this invoice.", "لا توجد سجلات لهذا الرقم."))
+
+    # إعدادات النظام (للمسؤول فقط)
+    st.divider()
+    st.subheader(t("⚙️ System Settings", "⚙️ إعدادات النظام"))
+    if st.session_state.get('user_role') == 'admin':
+        with st.expander(t("⚠️ Danger Zone: Reset Invoice Counter", "⚠️ منطقة العمليات الحساسة: إعادة ضبط عداد الفواتير")):
+            if st.button(t("🔄 Reset Invoice Counter to 01", "🔄 إعادة ضبط الترقيم إلى 01"), type="secondary"):
+                set_setting("last_inv", "0")
+                st.warning(t("Counter reset to 0. Next invoice will be 01.", "تم تصفير العداد إلى 0. الفاتورة القادمة ستكون رقم 01."))
+                st.rerun()
+    else:
+        st.info(t("Settings options are for admins only.", "خيارات الإعدادات مخصصة للمسؤولين فقط."))
+
+# =========================================================
+# القسم الثاني: التقارير والتحليلات (يبدأ من نفس مستوى elif السابق)
+# =========================================================
+elif menu_key == "reports":
+    st.header(t("📊 Reports & Analytics", "📊 التقارير والتحليلات"))
+    
+    user_projects = get_user_projects(st.session_state['username'])
+    project_options = [t("All Projects", "كل المشاريع")] + user_projects
+    selected_project = st.selectbox(t("Filter by Project", "تصفية حسب المشروع"), project_options)
+    
+    report_type = st.selectbox(
+        t("Select Report Type", "اختر نوع التقرير"),
+        [
+            t("Incoming Logistics (IN)", "تقرير الوارد (إضافات المخزن)"),
+            t("Outgoing Transactions (OUT)", "تقرير الصادر (حركات الصرف)")
+        ]
+    )
+    st.divider()
+
+    if selected_project == t("All Projects", "كل المشاريع"):
+        project_filter = ""
+        params = ()
+    else:
+        simple_name = selected_project.split(' ')[0].strip()
+        project_filter = "AND project LIKE %s"
+        params = (f"%{simple_name}%",)
+
+
+
 
         # 📤 2. تقرير الصادر (حركات الصرف)
         # =========================================================
