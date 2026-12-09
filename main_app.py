@@ -1966,200 +1966,210 @@ if st.session_state.get('logged_in', False):
 # =========================================================
 # القسم الأول: إدارة الفواتير والطباعة
 # =========================================================
-elif menu_key == "invoice_mgmt":
-    st.header(t("📄 Invoice Management", "📄 إدارة الفواتير"))
-    
-    current_user = st.session_state.get("username", None)
-    if not current_user:
-        st.warning(t("Please log in to access invoices", "الرجاء تسجيل الدخول للوصول إلى الفواتير"))
-        st.stop()
+    # =========================================================
+    # القسم الأول: إدارة الفواتير والطباعة (يبدأ بـ 4 مسافات)
+    # =========================================================
+    elif menu_key == "invoice_mgmt":
+        st.header(t("📄 Invoice Management", "📄 إدارة الفواتير"))
         
-    if "last_invoice_search" not in st.session_state:
-        st.session_state["last_invoice_search"] = []
+        current_user = st.session_state.get("username", None)
+        if not current_user:
+            st.warning(t("Please log in to access invoices", "الرجاء تسجيل الدخول للوصول إلى الفواتير"))
+            st.stop()
+            
+        if "last_invoice_search" not in st.session_state:
+            st.session_state["last_invoice_search"] = []
+            
+        st.subheader(t("🔎 Search & Print Invoice", "🔎 البحث وطباعة الفاتورة برقم السند"))
+        search_doc = st.text_input(t("Enter Invoice No", "ادخل رقم السند / الفاتورة"))
         
-    st.subheader(t("🔎 Search & Print Invoice", "🔎 البحث وطباعة الفاتورة برقم السند"))
-    search_doc = st.text_input(t("Enter Invoice No", "ادخل رقم السند / الفاتورة"))
-    
-    if st.button(t("Search", "بحث")):
-        if not search_doc.strip().isdigit():
-            st.error(t("Invoice must be numeric", "رقم السند يجب أن يكون رقماً"))
-        else:
-            conn = get_db_connection()
-            if conn:
-                c = conn.cursor(dictionary=True)
-                try:
-                    c.execute("""
-                        SELECT * FROM transactions 
-                        WHERE doc_no = %s 
-                        ORDER BY date DESC
-                    """, (int(search_doc),))
-                    results = c.fetchall()
-                    st.session_state["last_invoice_search"] = results
-                finally:
-                    c.close()
-                    conn.close()
+        if st.button(t("Search", "بحث")):
+            if not search_doc.strip().isdigit():
+                st.error(t("Invoice must be numeric", "رقم السند يجب أن يكون رقماً"))
+            else:
+                conn = get_db_connection()
+                if conn:
+                    c = conn.cursor(dictionary=True)
+                    try:
+                        c.execute("""
+                            SELECT * FROM transactions 
+                            WHERE doc_no = %s 
+                            ORDER BY date DESC
+                        """, (int(search_doc),))
+                        results = c.fetchall()
+                        st.session_state["last_invoice_search"] = results
+                    finally:
+                        c.close()
+                        conn.close()
 
-    # ✅ عرض النتائج وتجهيز الفاتورة للطباعة
-    results = st.session_state.get("last_invoice_search", [])
-    
-    if results:
-        df_res = pd.DataFrame(results)
-        st.dataframe(df_res, use_container_width=True)
+        # ✅ عرض النتائج وتجهيز الفاتورة للطباعة
+        results = st.session_state.get("last_invoice_search", [])
         
-        first_row = results[0]
-        doc_no = first_row.get('doc_no', '')
-        inv_date = first_row.get('date', '')
-        project_name = first_row.get('project', '-')
-        supplier_name = first_row.get('supplier', '-')
-        trans_type = "سند استلام (وارد)" if first_row.get('type') == 'IN' else "سند صرف (صادر)"
-        
-        rows_html = ""
-        grand_total = 0.0
-        for idx, row in enumerate(results, 1):
-            qty = float(row.get('qty', 0))
-            price = float(row.get('price', 0))
-            total = qty * price
-            grand_total += total
-            rows_html += f"""
-            <tr>
-                <td>{idx}</td>
-                <td>{row.get('code', '')}</td>
-                <td>{row.get('item', '')}</td>
-                <td>{qty:g}</td>
-                <td>{price:,.2f}</td>
-                <td>{total:,.2f}</td>
-            </tr>
+        if results:
+            df_res = pd.DataFrame(results)
+            st.dataframe(df_res, use_container_width=True)
+            
+            first_row = results[0]
+            doc_no = first_row.get('doc_no', '')
+            inv_date = first_row.get('date', '')
+            project_name = first_row.get('project', '-')
+            supplier_name = first_row.get('supplier', '-')
+            trans_type = "سند استلام (وارد)" if first_row.get('type') == 'IN' else "سند صرف (صادر)"
+            
+            rows_html = ""
+            grand_total = 0.0
+            for idx, row in enumerate(results, 1):
+                qty = float(row.get('qty', 0))
+                price = float(row.get('price', 0))
+                total = qty * price
+                grand_total += total
+                rows_html += f"""
+                <tr>
+                    <td>{idx}</td>
+                    <td>{row.get('code', '')}</td>
+                    <td>{row.get('item', '')}</td>
+                    <td>{qty:g}</td>
+                    <td>{price:,.2f}</td>
+                    <td>{total:,.2f}</td>
+                </tr>
+                """
+                
+            invoice_html = f"""
+            <!DOCTYPE html>
+            <html lang="ar" dir="rtl">
+            <head>
+                <meta charset="UTF-8">
+                <title>فاتورة رقم {doc_no}</title>
+                <style>
+                    body {{ font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 30px; color: #333; }}
+                    .invoice-box {{ max-width: 800px; margin: auto; border: 1px solid #eee; padding: 30px; box-shadow: 0 0 10px rgba(0, 0, 0, 0.15); }}
+                    .header {{ display: flex; justify-content: space-between; border-bottom: 2px solid #007bff; padding-bottom: 15px; margin-bottom: 20px; }}
+                    .header h1 {{ margin: 0; color: #007bff; font-size: 24px; }}
+                    .info-grid {{ display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 25px; background: #f9f9f9; padding: 15px; border-radius: 5px; }}
+                    table {{ width: 100%; border-collapse: collapse; margin-bottom: 20px; }}
+                    th, td {{ border: 1px solid #ddd; padding: 10px; text-align: center; }}
+                    th {{ background-color: #007bff; color: white; }}
+                    .total-box {{ text-align: left; font-size: 18px; font-weight: bold; margin-top: 10px; }}
+                    .signatures {{ display: flex; justify-content: space-between; margin-top: 50px; padding-top: 20px; }}
+                    .sig-line {{ border-top: 1px solid #333; width: 200px; text-align: center; padding-top: 5px; }}
+                    @media print {{
+                        .no-print {{ display: none; }}
+                        .invoice-box {{ box-shadow: none; border: none; }}
+                    }}
+                </style>
+            </head>
+            <body>
+                <div class="no-print" style="text-align: center; margin-bottom: 20px;">
+                    <button onclick="window.print()" style="padding: 10px 25px; font-size: 16px; background: #28a745; color: white; border: none; border-radius: 5px; cursor: pointer;">
+                        🖨️ اضغط هنا لطباعة الفاتورة
+                    </button>
+                </div>
+                <div class="invoice-box">
+                    <div class="header">
+                        <div>
+                            <h1>{trans_type}</h1>
+                            <p>رقم المستند: <strong>{doc_no}</strong></p>
+                        </div>
+                        <div style="text-align: left;">
+                            <p>التاريخ: <strong>{inv_date}</strong></p>
+                            <p>المستخدم: <strong>{current_user}</strong></p>
+                        </div>
+                    </div>
+                    <div class="info-grid">
+                        <div><strong>المشروع:</strong> {project_name}</div>
+                        <div><strong>المورد / الجهة:</strong> {supplier_name}</div>
+                    </div>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>الكود</th>
+                                <th>اسم المادة</th>
+                                <th>الكمية</th>
+                                <th>سعر الوحدة</th>
+                                <th>الإجمالي</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {rows_html}
+                        </tbody>
+                    </table>
+                    <div class="total-box">
+                        الإجمالي الكلي: {grand_total:,.2f}
+                    </div>
+                    <div class="signatures">
+                        <div class="sig-line">توقيع أمين المستودع</div>
+                        <div class="sig-line">توقيع المستلم</div>
+                        <div class="sig-line">اعتماد الإدارة</div>
+                    </div>
+                </div>
+            </body>
+            </html>
             """
             
-        invoice_html = f"""
-        <!DOCTYPE html>
-        <html lang="ar" dir="rtl">
-        <head>
-            <meta charset="UTF-8">
-            <title>فاتورة رقم {doc_no}</title>
-            <style>
-                body {{ font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 30px; color: #333; }}
-                .invoice-box {{ max-width: 800px; margin: auto; border: 1px solid #eee; padding: 30px; box-shadow: 0 0 10px rgba(0, 0, 0, 0.15); }}
-                .header {{ display: flex; justify-content: space-between; border-bottom: 2px solid #007bff; padding-bottom: 15px; margin-bottom: 20px; }}
-                .header h1 {{ margin: 0; color: #007bff; font-size: 24px; }}
-                .info-grid {{ display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 25px; background: #f9f9f9; padding: 15px; border-radius: 5px; }}
-                table {{ width: 100%; border-collapse: collapse; margin-bottom: 20px; }}
-                th, td {{ border: 1px solid #ddd; padding: 10px; text-align: center; }}
-                th {{ background-color: #007bff; color: white; }}
-                .total-box {{ text-align: left; font-size: 18px; font-weight: bold; margin-top: 10px; }}
-                .signatures {{ display: flex; justify-content: space-between; margin-top: 50px; padding-top: 20px; }}
-                .sig-line {{ border-top: 1px solid #333; width: 200px; text-align: center; padding-top: 5px; }}
-                @media print {{
-                    .no-print {{ display: none; }}
-                    .invoice-box {{ box-shadow: none; border: none; }}
-                }}
-            </style>
-        </head>
-        <body>
-            <div class="no-print" style="text-align: center; margin-bottom: 20px;">
-                <button onclick="window.print()" style="padding: 10px 25px; font-size: 16px; background: #28a745; color: white; border: none; border-radius: 5px; cursor: pointer;">
-                    🖨️ اضغط هنا لطباعة الفاتورة
-                </button>
-            </div>
-            <div class="invoice-box">
-                <div class="header">
-                    <div>
-                        <h1>{trans_type}</h1>
-                        <p>رقم المستند: <strong>{doc_no}</strong></p>
-                    </div>
-                    <div style="text-align: left;">
-                        <p>التاريخ: <strong>{inv_date}</strong></p>
-                        <p>المستخدم: <strong>{current_user}</strong></p>
-                    </div>
-                </div>
-                <div class="info-grid">
-                    <div><strong>المشروع:</strong> {project_name}</div>
-                    <div><strong>المورد / الجهة:</strong> {supplier_name}</div>
-                </div>
-                <table>
-                    <thead>
-                        <tr>
-                            <th>#</th>
-                            <th>الكود</th>
-                            <th>اسم المادة</th>
-                            <th>الكمية</th>
-                            <th>سعر الوحدة</th>
-                            <th>الإجمالي</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {rows_html}
-                    </tbody>
-                </table>
-                <div class="total-box">
-                    الإجمالي الكلي: {grand_total:,.2f}
-                </div>
-                <div class="signatures">
-                    <div class="sig-line">توقيع أمين المستودع</div>
-                    <div class="sig-line">توقيع المستلم</div>
-                    <div class="sig-line">اعتماد الإدارة</div>
-                </div>
-            </div>
-        </body>
-        </html>
-        """
-        
+            st.divider()
+            st.subheader(t("🖨️ Print Preview", "🖨️ معاينة وطباعة الفاتورة"))
+            
+            st.download_button(
+                label=t("🖨️ Download Printable Invoice (Open & Print)", "🖨️ تحميل الفاتورة للطباعة (افتح الملف واضغط طباعة)"),
+                data=invoice_html.encode('utf-8'),
+                file_name=f"Invoice_{doc_no}.html",
+                mime="text/html",
+                type="primary",
+                use_container_width=True
+            )
+            
+            with st.expander(t("👁️ Show Invoice Preview", "👁️ عرض معاينة الفاتورة هنا")):
+                st.components.v1.html(invoice_html, height=600, scrolling=True)
+
+        elif search_doc and search_doc.strip().isdigit():
+            st.info(t("No records found for this invoice.", "لا توجد سجلات لهذا الرقم."))
+
+        # إعدادات النظام (للمسؤول فقط)
         st.divider()
-        st.subheader(t("🖨️ Print Preview", "🖨️ معاينة وطباعة الفاتورة"))
+        st.subheader(t("⚙️ System Settings", "⚙️ إعدادات النظام"))
+        if st.session_state.get('user_role') == 'admin':
+            with st.expander(t("⚠️ Danger Zone: Reset Invoice Counter", "⚠️ منطقة العمليات الحساسة: إعادة ضبط عداد الفواتير")):
+                if st.button(t("🔄 Reset Invoice Counter to 01", "🔄 إعادة ضبط الترقيم إلى 01"), type="secondary"):
+                    set_setting("last_inv", "0")
+                    st.warning(t("Counter reset to 0. Next invoice will be 01.", "تم تصفير العداد إلى 0. الفاتورة القادمة ستكون رقم 01."))
+                    st.rerun()
+        else:
+            st.info(t("Settings options are for admins only.", "خيارات الإعدادات مخصصة للمسؤولين فقط."))
+
+    # =========================================================
+    # القسم الثاني: التقارير والتحليلات (يبدأ بـ 4 مسافات أيضاً)
+    # =========================================================
+    elif menu_key == "reports":
+        st.header(t("📊 Reports & Analytics", "📊 التقارير والتحليلات"))
         
-        st.download_button(
-            label=t("🖨️ Download Printable Invoice (Open & Print)", "🖨️ تحميل الفاتورة للطباعة (افتح الملف واضغط طباعة)"),
-            data=invoice_html.encode('utf-8'),
-            file_name=f"Invoice_{doc_no}.html",
-            mime="text/html",
-            type="primary",
-            use_container_width=True
+        user_projects = get_user_projects(st.session_state['username'])
+        project_options = [t("All Projects", "كل المشاريع")] + user_projects
+        selected_project = st.selectbox(t("Filter by Project", "تصفية حسب المشروع"), project_options)
+        
+        report_type = st.selectbox(
+            t("Select Report Type", "اختر نوع التقرير"),
+            [
+                t("Incoming Logistics (IN)", "تقرير الوارد (إضافات المخزن)"),
+                t("Outgoing Transactions (OUT)", "تقرير الصادر (حركات الصرف)")
+            ]
         )
-        
-        with st.expander(t("👁️ Show Invoice Preview", "👁️ عرض معاينة الفاتورة هنا")):
-            st.components.v1.html(invoice_html, height=600, scrolling=True)
+        st.divider()
 
-    elif search_doc and search_doc.strip().isdigit():
-        st.info(t("No records found for this invoice.", "لا توجد سجلات لهذا الرقم."))
+        if selected_project == t("All Projects", "كل المشاريع"):
+            project_filter = ""
+            params = ()
+        else:
+            simple_name = selected_project.split(' ')[0].strip()
+            project_filter = "AND project LIKE %s"
+            params = (f"%{simple_name}%",)
 
-    # إعدادات النظام (للمسؤول فقط)
-    st.divider()
-    st.subheader(t("⚙️ System Settings", "⚙️ إعدادات النظام"))
-    if st.session_state.get('user_role') == 'admin':
-        with st.expander(t("⚠️ Danger Zone: Reset Invoice Counter", "⚠️ منطقة العمليات الحساسة: إعادة ضبط عداد الفواتير")):
-            if st.button(t("🔄 Reset Invoice Counter to 01", "🔄 إعادة ضبط الترقيم إلى 01"), type="secondary"):
-                set_setting("last_inv", "0")
-                st.warning(t("Counter reset to 0. Next invoice will be 01.", "تم تصفير العداد إلى 0. الفاتورة القادمة ستكون رقم 01."))
-                st.rerun()
-    else:
-        st.info(t("Settings options are for admins only.", "خيارات الإعدادات مخصصة للمسؤولين فقط."))
-
-# =========================================================
-# القسم الثاني: التقارير والتحليلات (يبدأ من نفس مستوى elif السابق)
-# =========================================================
-elif menu_key == "reports":
-    st.header(t("📊 Reports & Analytics", "📊 التقارير والتحليلات"))
-    
-    user_projects = get_user_projects(st.session_state['username'])
-    project_options = [t("All Projects", "كل المشاريع")] + user_projects
-    selected_project = st.selectbox(t("Filter by Project", "تصفية حسب المشروع"), project_options)
-    
-    report_type = st.selectbox(
-        t("Select Report Type", "اختر نوع التقرير"),
-        [
-            t("Incoming Logistics (IN)", "تقرير الوارد (إضافات المخزن)"),
-            t("Outgoing Transactions (OUT)", "تقرير الصادر (حركات الصرف)")
-        ]
-    )
-    st.divider()
-
-    if selected_project == t("All Projects", "كل المشاريع"):
-        project_filter = ""
-        params = ()
-    else:
-        simple_name = selected_project.split(' ')[0].strip()
-        project_filter = "AND project LIKE %s"
-        params = (f"%{simple_name}%",)
+        # 📥 1. تقرير الوارد (يبدأ بـ 8 مسافات)
+        if report_type == t("Incoming Logistics (IN)", "تقرير الوارد (إضافات المخزن)"):
+            st.subheader(f"📥 {report_type} - {selected_project}")
+            query = f"""
+                SELECT 
+                    date as 'التاريخ', 
 
 
 
