@@ -2082,10 +2082,6 @@ if st.session_state.get('logged_in', False):
             simple_name = selected_project.split(' ')[0].strip()
             project_filter = "AND project LIKE %s"
             params = (f"%{simple_name}%",)
-
-        # السطر 2065 لديك يبدأ من هنا (بـ 8 مسافات):
-        if report_type == t("Incoming Logistics (IN)", "تقرير الوارد (إضافات المخزن)"):
-
              
      # =========================================================
    # 📥 1. تقرير الوارد (إضافات المخزن)
