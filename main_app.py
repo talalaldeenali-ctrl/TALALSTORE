@@ -2056,10 +2056,6 @@ if st.session_state.get('logged_in', False):
                     st.rerun()
         else:
             st.info(t("Settings options are for admins only.", "خيارات الإعدادات مخصصة للمسؤولين فقط."))
-
-        else:
-            st.info(t("Settings options are for admins only.", "خيارات الإعدادات مخصصة للمسؤولين فقط."))
-
     # =========================================================
     # ⚠️ تأكد من وجود هذا الجزء قبل السطر 2065 مباشرة
     # =========================================================
