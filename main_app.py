@@ -2365,81 +2365,84 @@ if st.session_state.get('logged_in', False):
                     with col_btn2:
                         btn_delete_last = st.button(t("Delete Last Import", "🗑️ حذف آخر عملية استيراد"), use_container_width=True, type="secondary")
 
-                    # 1. تنفيذ عملية الاستيراد عند الضغط على تأكيد
+                    # رسالة النجاح بعد إعادة التحميل
+                    if st.session_state.get("import_success_msg"):
+                        st.success(st.session_state.pop("import_success_msg"))
+
+                    # 1. تنفيذ عملية الاستيراد عند الضغط على تأكيد (سريع جداً - دفعة واحدة)
                     if btn_confirm:
                         try:
                             import random
-                            import time
-
                             doc_no = random.randint(100000, 999999)
                             imported_items = []
+                            trans_rows = []
+                            to_insert = []
+                            to_update = []
 
                             conn = get_db_connection()
                             cursor = conn.cursor()
 
-                            for index, row in df_upload.iterrows():
+                            # جلب جميع الأصناف الموجودة في المشروع المستهدف باستعلام واحد فقط
+                            cursor.execute(
+                                "SELECT code, id FROM inventory WHERE project=%s OR project_name=%s",
+                                (target_project, target_project)
+                            )
+                            existing_map = {str(r[0]).strip(): r[1] for r in cursor.fetchall()}
+
+                            for _, row in df_upload.iterrows():
+                                code_val = str(row['code']).strip()
+                                if not code_val or code_val == 'nan':
+                                    continue
+                                item_val = str(row['item']).strip()
+                                qty_val = float(row['qty'])
+                                unit_val = str(row['unit']).strip()
+                                price_val = float(row['price'])
                                 supplier_val = str(row.get('supplier', '')).strip()
 
                                 imported_items.append({
-                                    "code": str(row['code']),
-                                    "item": row['item'],
-                                    "qty": row['qty'],
-                                    "unit": row['unit'],
+                                    "code": code_val,
+                                    "item": item_val,
+                                    "qty": qty_val,
+                                    "unit": unit_val,
                                     "project": target_project
                                 })
 
-                                cursor.execute(
-                                    "SELECT id FROM inventory WHERE code=%s AND project=%s",
-                                    (str(row['code']), target_project)
-                                )
-                                exists = cursor.fetchone()
-
-                                if exists:
-                                    existing_id = exists[0]
-                                    cursor.execute(
-                                        "UPDATE inventory SET qty = qty + %s WHERE id=%s",
-                                        (row['qty'], existing_id)
-                                    )
+                                if code_val in existing_map:
+                                    to_update.append((qty_val, existing_map[code_val]))
                                 else:
-                                    cursor.execute("""
-                                        INSERT INTO inventory
-                                        (code, item, qty, unit, price, supplier, project, project_name)
-                                        VALUES
-                                        (%s, %s, %s, %s, %s, %s, %s, %s)
-                                    """, (
-                                        str(row['code']),
-                                        row['item'],
-                                        row['qty'],
-                                        row['unit'],
-                                        row['price'],
-                                        supplier_val,
-                                        target_project,
-                                        target_project
+                                    to_insert.append((
+                                        code_val, item_val, qty_val, unit_val,
+                                        price_val, supplier_val, target_project, target_project
                                     ))
 
-                                # حفظ المورد داخل جدول حركات الوارد
-                                cursor.execute("""
-                                    INSERT INTO transactions
-                                    (date, doc_no, code, item, qty, price, project, supplier, type)
-                                    VALUES
-                                    (NOW(), %s, %s, %s, %s, %s, %s, %s, 'IN')
-                                """, (
-                                    doc_no,
-                                    str(row['code']),
-                                    row['item'],
-                                    row['qty'],
-                                    row['price'],
-                                    target_project,
-                                    supplier_val
+                                trans_rows.append((
+                                    doc_no, code_val, item_val, qty_val,
+                                    price_val, target_project, supplier_val
                                 ))
 
-                            # حفظ رقم المستند الأخير في الجلسة لإتاحة حذفه فوراً
+                            # تنفيذ التحديثات والإضافات دفعة واحدة (Batch)
+                            if to_update:
+                                cursor.executemany("UPDATE inventory SET qty = qty + %s WHERE id=%s", to_update)
+                            if to_insert:
+                                cursor.executemany("""
+                                    INSERT INTO inventory
+                                    (code, item, qty, unit, price, supplier, project, project_name)
+                                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                                """, to_insert)
+                            if trans_rows:
+                                cursor.executemany("""
+                                    INSERT INTO transactions
+                                    (date, doc_no, code, item, qty, price, project, supplier, type)
+                                    VALUES (NOW(), %s, %s, %s, %s, %s, %s, %s, 'IN')
+                                """, trans_rows)
+
                             st.session_state["last_doc_no"] = doc_no
-
                             conn.commit()
+                            cursor.close()
                             conn.close()
+                            st.cache_data.clear()
 
-                            # إنشاء الـ PDF بأمان وإغلاق البلوك بالكامل
+                            # إنشاء الـ PDF بأمان
                             try:
                                 pdf_buffer = generate_issue_pdf_web(
                                     recipient="المستودع",
@@ -2452,12 +2455,16 @@ if st.session_state.get('logged_in', False):
                                     st.session_state["import_pdf"] = pdf_buffer.getvalue()
                             except Exception as pdf_error:
                                 st.warning(f"تم الاستيراد بنجاح ولكن فشل توليد ملف PDF: {pdf_error}")
-                            
-                            st.success(t("✅ Data imported successfully!", f"✅ تم استيراد البيانات بنجاح بمستند رقم ({doc_no}) وتحديث المخزن!"))
+
+                            st.session_state["import_success_msg"] = t(
+                                "✅ Data imported successfully!",
+                                f"✅ تم استيراد {len(imported_items)} بند بنجاح بمستند رقم ({doc_no}) وتحديث المخزن!"
+                            )
                             st.rerun()
 
                         except Exception as e:
-                            st.error(f"خطأ أثناء الاستيراد: {e}")
+                            st.error(f"❌ خطأ أثناء الاستيراد: {e}")
+
 
                     # 2. تنفيذ عملية الحذف والتراجع عند الضغط على زر الحذف
                     if btn_delete_last:
