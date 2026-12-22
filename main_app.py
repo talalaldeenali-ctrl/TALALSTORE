@@ -389,7 +389,7 @@ return f"AUD-{year}-{str(count).zfill(4)}"
 def generate_custody_pdf_web(recipient, national_id, project, doc_no, title, items_list):
 buffer = io.BytesIO()
 try:
-cpdf = SimpleDocTemplate(buffer, pagesize=A4, rightMargin=1.5cm, leftMargin=1.5cm, topMargin=1.5cm, bottomMargin=1.5cm)
+cpdf = SimpleDocTemplate(buffer, pagesize=A4, rightMargin=1.5*cm, leftMargin=1.5*cm, topMargin=1.5*cm, bottomMargin=1.5*cm)
 elements = []
 s_norm = getSampleStyleSheet()['Normal']
 company = get_setting("company") or ""
@@ -463,7 +463,7 @@ return None
 def generate_issue_pdf_web(recipient, project, doc_no, title, cart_items_list, save_path=None):
 buffer = io.BytesIO()
 try:
-cpdf = SimpleDocTemplate(buffer, pagesize=A4, rightMargin=1.5cm, leftMargin=1.5cm, topMargin=1.5cm, bottomMargin=1.5cm)
+cpdf = SimpleDocTemplate(buffer, pagesize=A4, rightMargin=1.5*cm, leftMargin=1.5*cm, topMargin=1.5*cm, bottomMargin=1.5*cm)
 elements = []
 company = get_setting("company") or ""
 addr1 = get_setting("addr1") or ""
