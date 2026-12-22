@@ -279,7 +279,6 @@ def set_setting(k, v):
     finally:
         c.close()
         conn.close()
-
 @st.cache_data(ttl=60)
 def get_all_users_list():
     conn = get_db_connection()
@@ -287,7 +286,8 @@ def get_all_users_list():
     c.execute("SELECT username FROM users ORDER BY username")
     users = [row[0] for row in c.fetchall()]
     conn.close()
-    return users     c.execute("SELECT DISTINCT project_name FROM project_permissions")
+    return users
+
 @st.cache_data(ttl=60)
 def get_system_projects():
     conn = get_db_connection()
@@ -296,6 +296,7 @@ def get_system_projects():
     projs = [row[0] for row in c.fetchall()]
     conn.close()
     return projs
+
 @st.cache_data(ttl=120)
 def get_user_menu_perms(user):
     conn = get_db_connection()
