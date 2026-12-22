@@ -36,28 +36,37 @@ from functools import partial
 
 # إخفاء تحذيرات Pandas 
 warnings.filterwarnings("ignore", category=UserWarning)
-# ================== الإعدادات وقاعدة البيانات السحابية الرسمية والثابتة ==================
-# إعادة الرابط النصي الرسمي الثابت الذي لا يتغير أبداً
-MYSQL_HOST = "mysql-108ceb4c-talalaldeenali-b880.k.aivencloud.com"
-MYSQL_USER = "avnadmin"
-MYSQL_PASS = "AVNS_Kvb4qC_6i-JnNKt4Wn0"
-MYSQL_DB   = "defaultdb"
-MYSQL_PORT = 19554  
-ADMIN_PIN  = "Ana1984"
+# ================== الإعدادات وقاعدة البيانات السحابية الآمنة ==================
+MYSQL_HOST = st.secrets["MYSQL_HOST"]
+MYSQL_USER = st.secrets["MYSQL_USER"]
+MYSQL_PASS = st.secrets["MYSQL_PASS"]
+MYSQL_DB   = st.secrets["MYSQL_DB"]
+MYSQL_PORT = int(st.secrets["MYSQL_PORT"])
+ADMIN_PIN  = st.secrets["ADMIN_PIN"]
 
 # إنشاء المجلدات الضرورية
 for folder in ["assets", "invoice", "report", "backups", "uploads"]:
     os.makedirs(folder, exist_ok=True)
 
-# تفعيل الإعدادات المتوافقة مع جدار حماية السحاب وبدون قيود الـ SSL
+# إعدادات الاتصال المتوافقة مع TiDB Cloud (تتطلب SSL/TLS)
 connect_args = {
     "ssl_disabled": False,
-    "connection_timeout": 30  # زيادة المهلة لـ 30 ثانية لتجنب الـ timeout أثناء الربط العالمي
+    "connection_timeout": 30
 }
+
+# بناء الرابط بأمان لتجنب أي مشاكل في الرموز الخاصة أو النقاط في اسم المستخدم
+db_url = URL.create(
+    drivername="mysql+mysqlconnector",
+    username=MYSQL_USER,
+    password=MYSQL_PASS,
+    host=MYSQL_HOST,
+    port=MYSQL_PORT,
+    database=MYSQL_DB
+)
 
 # محرك SQLAlchemy المطور والمستقر للـ Cloud
 engine = create_engine(
-    f"mysql+mysqlconnector://{MYSQL_USER}:{MYSQL_PASS}@{MYSQL_HOST}:{MYSQL_PORT}/{MYSQL_DB}",
+    db_url,
     connect_args=connect_args,
     pool_size=5, 
     max_overflow=10, 
@@ -70,9 +79,7 @@ def get_db_connection(include_db=True):
     try:
         return engine.raw_connection()
     except Exception as e:
-        # خطة بديلة مباشرة باستخدام الرابط النصي والمهلة الموسعة
         try:
-            import mysql.connector
             return mysql.connector.connect(
                 host=MYSQL_HOST,
                 user=MYSQL_USER,
@@ -85,6 +92,7 @@ def get_db_connection(include_db=True):
         except Exception as err:
             st.error(f"❌ عذرًا، فشل الاتصال بقاعدة البيانات: {err}")
             return None
+
 
 # ================== تهيئة الخطوط والستايلات ==================
 style_normal = ParagraphStyle("NormalFont", fontName="Helvetica", fontSize=10, alignment=1)
