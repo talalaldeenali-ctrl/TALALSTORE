@@ -65,7 +65,7 @@ db_url = URL.create(
 )
 
 # محرك SQLAlchemy المطور والمستقر للـ Cloud
-@st.cache_resource
+
 engine = create_engine(
     db_url,
     connect_args=connect_args,
@@ -95,7 +95,7 @@ def get_db_connection(include_db=True):
             return None
 
 # ================== تهيئة وإنشاء الجداول تلقائياً ==================
-
+@st.cache_resource
 def init_db():
     conn = get_db_connection()
     if not conn:
