@@ -93,6 +93,128 @@ def get_db_connection(include_db=True):
             st.error(f"❌ عذرًا، فشل الاتصال بقاعدة البيانات: {err}")
             return None
 
+# ================== تهيئة وإنشاء الجداول تلقائياً ==================
+def init_db():
+    conn = get_db_connection()
+    if not conn:
+        return
+    c = conn.cursor()
+    try:
+        c.execute("""CREATE TABLE IF NOT EXISTS settings (
+            key_col VARCHAR(255) PRIMARY KEY,
+            value TEXT
+        )""")
+        c.execute("""CREATE TABLE IF NOT EXISTS users (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            username VARCHAR(255) UNIQUE,
+            password VARCHAR(255),
+            role VARCHAR(50) DEFAULT 'employee',
+            can_inventory TINYINT(1) DEFAULT 1,
+            can_invoice TINYINT(1) DEFAULT 1,
+            can_reports TINYINT(1) DEFAULT 1,
+            can_settings TINYINT(1) DEFAULT 0,
+            can_backup TINYINT(1) DEFAULT 0
+        )""")
+        c.execute("""CREATE TABLE IF NOT EXISTS projects (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            name VARCHAR(255) UNIQUE
+        )""")
+        c.execute("""CREATE TABLE IF NOT EXISTS project_permissions (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            username VARCHAR(255),
+            project_name VARCHAR(255)
+        )""")
+        c.execute("""CREATE TABLE IF NOT EXISTS user_menu_permissions (
+            username VARCHAR(255),
+            menu_name VARCHAR(255)
+        )""")
+        c.execute("""CREATE TABLE IF NOT EXISTS inventory (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            code VARCHAR(255),
+            item VARCHAR(255),
+            qty DOUBLE DEFAULT 0,
+            unit VARCHAR(100),
+            price DOUBLE DEFAULT 0,
+            project VARCHAR(255),
+            project_name VARCHAR(255),
+            supplier VARCHAR(255),
+            main_qty DOUBLE DEFAULT 0
+        )""")
+        c.execute("""CREATE TABLE IF NOT EXISTS inventory_logs (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            code VARCHAR(255),
+            item VARCHAR(255),
+            qty DOUBLE,
+            project VARCHAR(255),
+            supplier VARCHAR(255),
+            date DATETIME
+        )""")
+        c.execute("""CREATE TABLE IF NOT EXISTS transactions (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            date DATETIME,
+            doc_no VARCHAR(100),
+            code VARCHAR(255),
+            item VARCHAR(255),
+            qty DOUBLE,
+            type VARCHAR(50),
+            person VARCHAR(255),
+            project VARCHAR(255),
+            unit VARCHAR(100),
+            price DOUBLE,
+            supplier VARCHAR(255)
+        )""")
+        c.execute("""CREATE TABLE IF NOT EXISTS stock_audit (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            code VARCHAR(255),
+            item VARCHAR(255),
+            system_qty DOUBLE,
+            real_qty DOUBLE,
+            difference DOUBLE,
+            audit_date DATETIME,
+            user VARCHAR(255)
+        )""")
+        c.execute("""CREATE TABLE IF NOT EXISTS stock_audit_log (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            audit_no VARCHAR(100),
+            audit_date DATETIME
+        )""")
+        c.execute("""CREATE TABLE IF NOT EXISTS supplier_receipts (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            doc_no VARCHAR(100),
+            supplier VARCHAR(255),
+            project VARCHAR(255),
+            date DATETIME,
+            file_path TEXT,
+            notes TEXT
+        )""")
+        c.execute("""CREATE TABLE IF NOT EXISTS equipment_custody (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            doc_no VARCHAR(100),
+            recipient VARCHAR(255),
+            national_id VARCHAR(100),
+            project VARCHAR(255),
+            item VARCHAR(255),
+            qty DOUBLE,
+            note TEXT,
+            date DATETIME,
+            status VARCHAR(50) DEFAULT 'Active'
+        )""")
+        # إنشاء حساب مدير افتراضي والمشاريع الأساسية إذا كانت القاعدة فارغة
+        c.execute("SELECT COUNT(*) FROM users")
+        if c.fetchone()[0] == 0:
+            default_pw = bcrypt.hashpw("admin123".encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
+            c.execute("""INSERT INTO users (username, password, role, can_inventory, can_invoice, can_reports, can_settings, can_backup)
+                         VALUES ('admin', %s, 'admin', 1, 1, 1, 1, 1)""", (default_pw,))
+            c.execute("INSERT IGNORE INTO projects (name) VALUES ('Main Warehouse'), ('Mayasem- مياسم')")
+            c.execute("INSERT INTO project_permissions (username, project_name) VALUES ('admin', 'Main Warehouse'), ('admin', 'Mayasem- مياسم')")
+        conn.commit()
+    except Exception as e:
+        st.error(f"DB Init Error: {e}")
+    finally:
+        c.close()
+        conn.close()
+
+init_db()
 
 # ================== تهيئة الخطوط والستايلات ==================
 style_normal = ParagraphStyle("NormalFont", fontName="Helvetica", fontSize=10, alignment=1)
