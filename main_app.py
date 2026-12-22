@@ -289,1501 +289,1608 @@ def get_all_users_list():
     conn.close()
     return users
 
-@st.cache_data(ttl=60)
-def get_system_projects():
-    conn = get_db_connection()
-    c = conn.cursor()
-c.execute("SELECT DISTINCT project_name FROM project_permissions")
-projs = [row[0] for row in c.fetchall()]
-conn.close()
-return projs
+     c.execute("SELECT DISTINCT project_name FROM project_permissions")
+    projs = [row[0] for row in c.fetchall()]
+    conn.close()
+    return projs
+
 @st.cache_data(ttl=120)
 def get_user_menu_perms(user):
-conn = get_db_connection()
-c = conn.cursor()
-c.execute("SELECT menu_name FROM user_menu_permissions WHERE username=%s", (user,))
-res = [row[0] for row in c.fetchall()]
-conn.close()
-return res
+    conn = get_db_connection()
+    c = conn.cursor()
+    c.execute("SELECT menu_name FROM user_menu_permissions WHERE username=%s", (user,))
+    res = [row[0] for row in c.fetchall()]
+    conn.close()
+    return res
+
 @st.cache_data(ttl=60)
 def get_user_projects(username):
-try:
-conn = get_db_connection()
-cursor = conn.cursor(dictionary=False)
-cursor.execute("""
-SELECT DISTINCT TRIM(project_name) AS p_name
-FROM project_permissions
-WHERE username=%s
-ORDER BY p_name
-""", (username,))
-rows = cursor.fetchall()
-conn.close()
-return [row[0] for row in rows if row and row[0]]
-except Exception as e:
-st.error(f"خطأ في جلب المشاريع: {e}")
-return []
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor(dictionary=False)
+        cursor.execute("""
+            SELECT DISTINCT TRIM(project_name) AS p_name
+            FROM project_permissions
+            WHERE username=%s
+            ORDER BY p_name
+        """, (username,))
+        rows = cursor.fetchall()
+        conn.close()
+        return [row[0] for row in rows if row and row[0]]
+    except Exception as e:
+        st.error(f"خطأ في جلب المشاريع: {e}")
+        return []
+
 @st.cache_data(ttl=60)
 def get_projects_list():
-try:
-conn = get_db_connection()
-cursor = conn.cursor()
-cursor.execute("SELECT DISTINCT TRIM(name) FROM projects")
-rows_projects = cursor.fetchall()
-cursor.execute("SELECT DISTINCT TRIM(project_name) FROM inventory WHERE project_name IS NOT NULL")
-rows_inventory = cursor.fetchall()
-conn.close()
-all_projects = set()
-for row in rows_projects:
-if row and row[0]:
-all_projects.add(str(row[0]).strip())
-for row in rows_inventory:
-if row and row[0]:
-all_projects.add(str(row[0]).strip())
-target_name = "Mayasem- مياسم"
-all_projects.add(target_name)
-projects = sorted(list(all_projects))
-if "Main Warehouse" in projects:
-projects.remove("Main Warehouse")
-projects.insert(0, "Main Warehouse")
-return projects
-except Exception:
-return ["Main Warehouse", "Mayasem- مياسم"]
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute("SELECT DISTINCT TRIM(name) FROM projects")
+        rows_projects = cursor.fetchall()
+        cursor.execute("SELECT DISTINCT TRIM(project_name) FROM inventory WHERE project_name IS NOT NULL")
+        rows_inventory = cursor.fetchall()
+        conn.close()
+
+        all_projects = set()
+        for row in rows_projects:
+            if row and row[0]:
+                all_projects.add(str(row[0]).strip())
+        for row in rows_inventory:
+            if row and row[0]:
+                all_projects.add(str(row[0]).strip())
+
+        target_name = "Mayasem- مياسم"
+        all_projects.add(target_name)
+        projects = sorted(list(all_projects))
+        if "Main Warehouse" in projects:
+            projects.remove("Main Warehouse")
+        projects.insert(0, "Main Warehouse")
+        return projects
+    except Exception:
+        return ["Main Warehouse", "Mayasem- مياسم"]
+
 @st.cache_data(ttl=60)
 def load_inventory_cached():
-return pd.read_sql("SELECT * FROM inventory ORDER BY item ASC", engine)
+    return pd.read_sql("SELECT * FROM inventory ORDER BY item ASC", engine)
+
 @st.cache_data(ttl=60)
 def get_dashboard_metrics():
-df_inv = pd.read_sql("SELECT SUM(qty * price) as total_val, SUM(qty) as total_qty FROM inventory", engine)
-df_u = pd.read_sql("SELECT COUNT(*) as count FROM users", engine)
-return (
-df_inv['total_val'].iloc[0] or 0,
-df_inv['total_qty'].iloc[0] or 0,
-df_u['count'].iloc[0] or 0
-)
+    df_inv = pd.read_sql("SELECT SUM(qty * price) as total_val, SUM(qty) as total_qty FROM inventory", engine)
+    df_u = pd.read_sql("SELECT COUNT(*) as count FROM users", engine)
+    return (
+        df_inv['total_val'].iloc[0] or 0,
+        df_inv['total_qty'].iloc[0] or 0,
+        df_u['count'].iloc[0] or 0
+    )
+
 def add_project(project_name):
-try:
-conn = get_db_connection()
-c = conn.cursor()
-c.execute("INSERT IGNORE INTO projects (name) VALUES (%s)", (project_name,))
-c.execute("SELECT username FROM users")
-all_users = [row[0] for row in c.fetchall()]
-for user in all_users:
-c.execute("SELECT 1 FROM project_permissions WHERE username = %s AND project_name = %s", (user, project_name))
-if not c.fetchone():
-c.execute("INSERT INTO project_permissions (username, project_name) VALUES (%s, %s)", (user, project_name))
-conn.commit()
-conn.close()
-st.cache_data.clear()
-return True
-except Exception as e:
-print(f"Add Project Error: {e}")
-return False
+    try:
+        conn = get_db_connection()
+        c = conn.cursor()
+        c.execute("INSERT IGNORE INTO projects (name) VALUES (%s)", (project_name,))
+        c.execute("SELECT username FROM users")
+        all_users = [row[0] for row in c.fetchall()]
+        for user in all_users:
+            c.execute("SELECT 1 FROM project_permissions WHERE username = %s AND project_name = %s", (user, project_name))
+            if not c.fetchone():
+                c.execute("INSERT INTO project_permissions (username, project_name) VALUES (%s, %s)", (user, project_name))
+        conn.commit()
+        conn.close()
+        st.cache_data.clear()
+        return True
+    except Exception as e:
+        print(f"Add Project Error: {e}")
+        return False
+
 def generate_audit_number():
-year = datetime.now().year
-result = pd.read_sql("SELECT COUNT(*) as total FROM stock_audit_log WHERE YEAR(audit_date)=%s", engine, params=(year,))
-count = int(result.iloc[0]["total"]) + 1
-return f"AUD-{year}-{str(count).zfill(4)}"
+    year = datetime.now().year
+    result = pd.read_sql("SELECT COUNT(*) as total FROM stock_audit_log WHERE YEAR(audit_date)=%s", engine, params=(year,))
+    count = int(result.iloc[0]["total"]) + 1
+    return f"AUD-{year}-{str(count).zfill(4)}"
 
-================== دوال توليد الـ PDF ==================
-
+# ================== دوال توليد الـ PDF ==================
 def generate_custody_pdf_web(recipient, national_id, project, doc_no, title, items_list):
-buffer = io.BytesIO()
-try:
-cpdf = SimpleDocTemplate(buffer, pagesize=A4, rightMargin=1.5*cm, leftMargin=1.5*cm, topMargin=1.5*cm, bottomMargin=1.5*cm)
-elements = []
-s_norm = getSampleStyleSheet()['Normal']
-company = get_setting("company") or ""
-addr1 = get_setting("addr1") or ""
-logo_path = "logo.png"
-logo = RLImage(logo_path, 2.8cm, 2.8cm) if os.path.exists(logo_path) else ""
-header_style = ParagraphStyle('HeaderStyle', parent=s_norm, fontName='ArabicFont', fontSize=18, alignment=TA_CENTER)
-header_table = Table([[logo, Paragraph(ar(company), header_style), ""]], colWidths=[3cm, 12cm, 3*cm])
-elements.append(header_table)
-elements.append(Paragraph(ar(addr1), ParagraphStyle('Addr', fontName='ArabicFont', fontSize=11, alignment=TA_CENTER, textColor=colors.grey)))
-elements.append(Spacer(1, 15))
-elements.append(Paragraph(ar(title), ParagraphStyle('Title', fontName='ArabicFont', fontSize=20, alignment=TA_CENTER, textColor=colors.HexColor("#0A4D68"))))
-elements.append(Spacer(1, 10))
-info_style = ParagraphStyle('Info', fontName='ArabicFont', fontSize=11, alignment=TA_RIGHT)
-info_data = [
-[Paragraph(f"{doc_no}", info_style), Paragraph(ar("رقم السند / Doc No"), info_style)],
-[Paragraph(ar(recipient), info_style), Paragraph(ar("اسم المستلم / Name"), info_style)],
-[Paragraph(f"{national_id}", info_style), Paragraph(ar("رقم الهوية / ID No"), info_style)],
-[Paragraph(ar(project), info_style), Paragraph(ar("المشروع / Project"), info_style)]
-]
-info_table = Table(info_data, colWidths=[13cm, 4cm])
-info_table.setStyle(TableStyle([('LINEBELOW', (0,0), (-1,-1), 0.3, colors.lightgrey), ('BOTTOMPADDING', (0,0), (-1,-1), 6)]))
-elements.append(info_table)
-elements.append(Spacer(1, 20))
-table_data = [[ar("الملاحظات / Note"), ar("الكمية / Qty"), ar("المعدة / Item"), ar("م")]]
-for i, itm in enumerate(items_list, 1):
-table_data.append([ar(itm.get('note', '')), str(itm['qty']), ar(itm['item']), str(i)])
-for _ in range(max(0, 11 - len(table_data))):
-table_data.append(["", "", "", ""])
-items_table = Table(table_data, colWidths=[6cm, 2.5cm, 7.5cm, 1cm])
-items_table.setStyle(TableStyle([
-('BACKGROUND', (0,0), (-1,0), colors.HexColor("#0A4D68")),
-('TEXTCOLOR', (0,0), (-1,0), colors.white),
-('FONTNAME', (0,0), (-1,-1), 'ArabicFont'),
-('GRID', (0,0), (-1,-1), 0.3, colors.lightgrey),
-('ALIGN', (0,0), (-1,-1), 'CENTER'),
-('ROWHEIGHT', (0,0), (-1,-1), 22),
-]))
-elements.append(items_table)
-elements.append(Spacer(1, 15))
-style_legal = ParagraphStyle('Legal', parent=s_norm, fontName='ArabicFont', fontSize=9, leading=11, alignment=TA_JUSTIFY)
-legal_text = (
-"أقر أنا الموقع أدناه باستلامي العهدة المذكورة أعلاه بحالة جيدة، وأتعهد بالحفاظ عليها وإعادتها فور طلبها. "
-"وفي حالة عدم إرجاعها أو تلفها، أفوض الشركة باتخاذ اللازم نحو خصم القيمة التي تقدرها مقابل العهدة من مستحقاتي لديها دون أي اعتراض مني. "
-"I, the undersigned, acknowledge receiving the items in good condition. I pledge to maintain and return them upon request. "
-"In case of loss or damage, I authorize the company to deduct the estimated value from my dues without any objection."
-)
-elements.append(Paragraph(ar(legal_text), style_legal))
-elements.append(Spacer(1, 20))
-elements.append(Paragraph(ar("توقيع المستلم / Signature: ________________________________"), info_style))
-def add_watermark(canvas, doc):
-canvas.saveState()
-try:
-w, h = A4
-if os.path.exists("watermark.png"):
-canvas.setFillAlpha(0.10)
-canvas.drawImage("watermark.png", w/2 - 7cm, h/2 - 7cm, width=14cm, height=14cm, preserveAspectRatio=True, mask='auto')
-canvas.setFillAlpha(0.25)
-canvas.setFillColorRGB(0.6, 0.6, 0.6)
-canvas.setFont("Helvetica-Bold", 18)
-canvas.drawCentredString(w / 2, 1.5 * cm, "TALAL STORE")
-except Exception:
-pass
-canvas.restoreState()
-cpdf.build(elements, onFirstPage=add_watermark, onLaterPages=add_watermark)
-buffer.seek(0)
-return buffer
-except Exception as e:
-print(f"Error PDF: {e}")
-return None
+    buffer = io.BytesIO()
+    try:
+        cpdf = SimpleDocTemplate(buffer, pagesize=A4, rightMargin=1.5*cm, leftMargin=1.5*cm, topMargin=1.5*cm, bottomMargin=1.5*cm)
+        elements = []
+        s_norm = getSampleStyleSheet()['Normal']
+        company = get_setting("company") or ""
+        addr1 = get_setting("addr1") or ""
+        logo_path = "logo.png"
+        logo = RLImage(logo_path, 2.8*cm, 2.8*cm) if os.path.exists(logo_path) else ""
+
+        header_style = ParagraphStyle('HeaderStyle', parent=s_norm, fontName='ArabicFont', fontSize=18, alignment=TA_CENTER)
+        header_table = Table([[logo, Paragraph(ar(company), header_style), ""]], colWidths=[3*cm, 12*cm, 3*cm])
+        elements.append(header_table)
+        elements.append(Paragraph(ar(addr1), ParagraphStyle('Addr', fontName='ArabicFont', fontSize=11, alignment=TA_CENTER, textColor=colors.grey)))
+        elements.append(Spacer(1, 15))
+
+        elements.append(Paragraph(ar(title), ParagraphStyle('Title', fontName='ArabicFont', fontSize=20, alignment=TA_CENTER, textColor=colors.HexColor("#0A4D68"))))
+        elements.append(Spacer(1, 10))
+
+        info_style = ParagraphStyle('Info', fontName='ArabicFont', fontSize=11, alignment=TA_RIGHT)
+        info_data = [
+            [Paragraph(f"{doc_no}", info_style), Paragraph(ar("رقم السند / Doc No"), info_style)],
+            [Paragraph(ar(recipient), info_style), Paragraph(ar("اسم المستلم / Name"), info_style)],
+            [Paragraph(f"{national_id}", info_style), Paragraph(ar("رقم الهوية / ID No"), info_style)],
+            [Paragraph(ar(project), info_style), Paragraph(ar("المشروع / Project"), info_style)]
+        ]
+        info_table = Table(info_data, colWidths=[13*cm, 4*cm])
+        info_table.setStyle(TableStyle([('LINEBELOW', (0,0), (-1,-1), 0.3, colors.lightgrey), ('BOTTOMPADDING', (0,0), (-1,-1), 6)]))
+        elements.append(info_table)
+        elements.append(Spacer(1, 20))
+
+        table_data = [[ar("الملاحظات / Note"), ar("الكمية / Qty"), ar("المعدة / Item"), ar("م")]]
+        for i, itm in enumerate(items_list, 1):
+            table_data.append([ar(itm.get('note', '')), str(itm['qty']), ar(itm['item']), str(i)])
+        for _ in range(max(0, 11 - len(table_data))):
+            table_data.append(["", "", "", ""])
+
+        items_table = Table(table_data, colWidths=[6*cm, 2.5*cm, 7.5*cm, 1*cm])
+        items_table.setStyle(TableStyle([
+            ('BACKGROUND', (0,0), (-1,0), colors.HexColor("#0A4D68")),
+            ('TEXTCOLOR', (0,0), (-1,0), colors.white),
+            ('FONTNAME', (0,0), (-1,-1), 'ArabicFont'),
+            ('GRID', (0,0), (-1,-1), 0.3, colors.lightgrey),
+            ('ALIGN', (0,0), (-1,-1), 'CENTER'),
+            ('ROWHEIGHT', (0,0), (-1,-1), 22),
+        ]))
+        elements.append(items_table)
+        elements.append(Spacer(1, 15))
+
+        style_legal = ParagraphStyle('Legal', parent=s_norm, fontName='ArabicFont', fontSize=9, leading=11, alignment=TA_JUSTIFY)
+        legal_text = (
+            "أقر أنا الموقع أدناه باستلامي العهدة المذكورة أعلاه بحالة جيدة، وأتعهد بالحفاظ عليها وإعادتها فور طلبها. "
+            "وفي حالة عدم إرجاعها أو تلفها، أفوض الشركة باتخاذ اللازم نحو خصم القيمة التي تقدرها مقابل العهدة من مستحقاتي لديها دون أي اعتراض مني. <br/><br/>"
+            "I, the undersigned, acknowledge receiving the items in good condition. I pledge to maintain and return them upon request. "
+            "In case of loss or damage, I authorize the company to deduct the estimated value from my dues without any objection."
+        )
+        elements.append(Paragraph(ar(legal_text), style_legal))
+        elements.append(Spacer(1, 20))
+        elements.append(Paragraph(ar("توقيع المستلم / Signature: ________________________________"), info_style))
+
+        def add_watermark(canvas, doc):
+            canvas.saveState()
+            try:
+                w, h = A4
+                if os.path.exists("watermark.png"):
+                    canvas.setFillAlpha(0.10)
+                    canvas.drawImage("watermark.png", w/2 - 7*cm, h/2 - 7*cm, width=14*cm, height=14*cm, preserveAspectRatio=True, mask='auto')
+                canvas.setFillAlpha(0.25)
+                canvas.setFillColorRGB(0.6, 0.6, 0.6)
+                canvas.setFont("Helvetica-Bold", 18)
+                canvas.drawCentredString(w / 2, 1.5 * cm, "TALAL STORE")
+            except Exception:
+                pass
+            canvas.restoreState()
+
+        cpdf.build(elements, onFirstPage=add_watermark, onLaterPages=add_watermark)
+        buffer.seek(0)
+        return buffer
+    except Exception as e:
+        print(f"Error PDF: {e}")
+        return None
+
 def generate_issue_pdf_web(recipient, project, doc_no, title, cart_items_list, save_path=None):
-buffer = io.BytesIO()
-try:
-cpdf = SimpleDocTemplate(buffer, pagesize=A4, rightMargin=1.5*cm, leftMargin=1.5*cm, topMargin=1.5*cm, bottomMargin=1.5*cm)
-elements = []
-company = get_setting("company") or ""
-addr1 = get_setting("addr1") or ""
-logo_path = "logo.png"
-logo = RLImage(logo_path, 2.8cm, 2.8cm) if os.path.exists(logo_path) else ""
-style_company = ParagraphStyle('CompanyStyle', parent=style_normal, fontName='ArabicFont', fontSize=18, alignment=TA_CENTER, textColor=colors.HexColor("#003366"), spaceAfter=4)
-style_address = ParagraphStyle('AddressStyle', parent=style_normal, fontName='ArabicFont', fontSize=11, alignment=TA_CENTER, textColor=colors.grey)
-header_table = Table([[logo, Paragraph(ar(company), style_company), ""]], colWidths=[3cm, 12cm, 3*cm])
-header_table.setStyle(TableStyle([('VALIGN', (0,0), (-1,-1), 'MIDDLE')]))
-elements.append(header_table)
-elements.append(Paragraph(ar(addr1), style_address))
-elements.append(Spacer(1, 20))
-style_title = ParagraphStyle('InvoiceTitle', parent=style_normal, fontName='ArabicFont', fontSize=20, alignment=TA_CENTER, textColor=colors.HexColor("#0A4D68"), spaceAfter=15)
-elements.append(Paragraph(ar(title), style_title))
-elements.append(Spacer(1, 10))
-style_info_right = ParagraphStyle('InfoRight', parent=style_normal, alignment=TA_RIGHT, fontName='ArabicFont', fontSize=11)
-style_info_left = ParagraphStyle('InfoLeft', parent=style_normal, alignment=TA_LEFT, fontName='ArabicFont', fontSize=11)
-center_s = ParagraphStyle('CenterInfo', parent=style_normal, alignment=TA_CENTER, fontName='ArabicFont', fontSize=12)
-info_data = [
-[Paragraph("Invoice No", style_info_left), Paragraph(f"{doc_no}", center_s), Paragraph(ar("رقم السند"), style_info_right)],
-[Paragraph("Recipient", style_info_left), Paragraph(ar(recipient), center_s), Paragraph(ar("المستلم"), style_info_right)],
-[Paragraph("Project", style_info_left), Paragraph(ar(project), center_s), Paragraph(ar("المشروع"), style_info_right)],
-[Paragraph("Date", style_info_left), Paragraph(datetime.now().strftime('%Y-%m-%d'), center_s), Paragraph(ar("التاريخ"), style_info_right)],
-]
-info_table = Table(info_data, colWidths=[5.5cm, 6cm, 5.5*cm])
-info_table.setStyle(TableStyle([('LINEBELOW', (0,0), (-1,-1), 0.3, colors.lightgrey), ('BOTTOMPADDING', (0,0), (-1,-1), 10), ('TOPPADDING', (0,0), (-1,-1), 10), ('VALIGN', (0,0), (-1,-1), 'MIDDLE')]))
-elements.append(info_table)
-elements.append(Spacer(1, 25))
-table_data = [["Code / " + ar("الكود"), "Item / " + ar("المادة"), "Unit / " + ar("الوحدة"), "Qty / " + ar("الكمية"), "Project / " + ar("المشروع")]]
-p_cell = ParagraphStyle('p', fontName='ArabicFont', fontSize=10, alignment=1)
-for entry in cart_items_list:
-table_data.append([
-Paragraph(ar(str(entry.get('code', ''))), p_cell),
-Paragraph(ar(str(entry.get('item', ''))), p_cell),
-Paragraph(ar(str(entry.get('unit', ''))), p_cell),
-Paragraph(f"{float(entry.get('qty', 0)):.2f}", p_cell),
-Paragraph(ar(str(entry.get('project', ''))), p_cell)
-])
-for _ in range(max(0, 10 - len(cart_items_list))):
-table_data.append(["", "", "", "", ""])
-items_table = Table(table_data, colWidths=[3cm, 6cm, 2.5cm, 2.5cm, 3*cm])
-items_table.setStyle(TableStyle([
-('BACKGROUND', (0,0), (-1,0), colors.HexColor("#0A4D68")),
-('TEXTCOLOR', (0,0), (-1,0), colors.white),
-('FONTNAME', (0,0), (-1,-1), 'ArabicFont'),
-('FONTSIZE', (0,0), (-1,-1), 10),
-('ALIGN', (0,0), (-1,-1), 'CENTER'),
-('VALIGN', (0,0), (-1,-1), 'MIDDLE'),
-('GRID', (0,0), (-1,-1), 0.3, colors.lightgrey),
-('ROWHEIGHT', (0,0), (-1,-1), 18),
-]))
-elements.append(items_table)
-elements.append(Spacer(1, 40))
-style_signature = ParagraphStyle('SignStyle', parent=style_normal, fontName='ArabicFont', fontSize=12, alignment=TA_RIGHT)
-elements.append(Paragraph(ar("توقيع المستلم: ________________________________"), style_signature))
-def add_watermark(canvas, doc):
-canvas.saveState()
-try:
-w, h = A4
-if os.path.exists("watermark.png"):
-canvas.setFillAlpha(0.10)
-canvas.drawImage("watermark.png", w/2 - 7cm, h/2 - 7cm, width=14cm, height=14cm, preserveAspectRatio=True, mask='auto')
-canvas.setFillAlpha(0.25)
-canvas.setFillColorRGB(0.6, 0.6, 0.6)
-canvas.setFont("Helvetica-Bold", 18)
-canvas.drawCentredString(w / 2, 1.5 * cm, "TALAL STORE")
-except Exception:
-pass
-canvas.restoreState()
-cpdf.build(elements, onFirstPage=add_watermark, onLaterPages=add_watermark)
-buffer.seek(0)
-return buffer
-except Exception as e:
-print(f"Error generating PDF: {e}")
-return None
+    buffer = io.BytesIO()
+    try:
+        cpdf = SimpleDocTemplate(buffer, pagesize=A4, rightMargin=1.5*cm, leftMargin=1.5*cm, topMargin=1.5*cm, bottomMargin=1.5*cm)
+        elements = []
+        company = get_setting("company") or ""
+        addr1 = get_setting("addr1") or ""
+        logo_path = "logo.png"
+        logo = RLImage(logo_path, 2.8*cm, 2.8*cm) if os.path.exists(logo_path) else ""
+
+        style_company = ParagraphStyle('CompanyStyle', parent=style_normal, fontName='ArabicFont', fontSize=18, alignment=TA_CENTER, textColor=colors.HexColor("#003366"), spaceAfter=4)
+        style_address = ParagraphStyle('AddressStyle', parent=style_normal, fontName='ArabicFont', fontSize=11, alignment=TA_CENTER, textColor=colors.grey)
+        header_table = Table([[logo, Paragraph(ar(company), style_company), ""]], colWidths=[3*cm, 12*cm, 3*cm])
+        header_table.setStyle(TableStyle([('VALIGN', (0,0), (-1,-1), 'MIDDLE')]))
+        elements.append(header_table)
+        elements.append(Paragraph(ar(addr1), style_address))
+        elements.append(Spacer(1, 20))
+
+        style_title = ParagraphStyle('InvoiceTitle', parent=style_normal, fontName='ArabicFont', fontSize=20, alignment=TA_CENTER, textColor=colors.HexColor("#0A4D68"), spaceAfter=15)
+        elements.append(Paragraph(ar(title), style_title))
+        elements.append(Spacer(1, 10))
+
+        style_info_right = ParagraphStyle('InfoRight', parent=style_normal, alignment=TA_RIGHT, fontName='ArabicFont', fontSize=11)
+        style_info_left = ParagraphStyle('InfoLeft', parent=style_normal, alignment=TA_LEFT, fontName='ArabicFont', fontSize=11)
+        center_s = ParagraphStyle('CenterInfo', parent=style_normal, alignment=TA_CENTER, fontName='ArabicFont', fontSize=12)
+
+        info_data = [
+            [Paragraph("Invoice No", style_info_left), Paragraph(f"{doc_no}", center_s), Paragraph(ar("رقم السند"), style_info_right)],
+            [Paragraph("Recipient", style_info_left), Paragraph(ar(recipient), center_s), Paragraph(ar("المستلم"), style_info_right)],
+            [Paragraph("Project", style_info_left), Paragraph(ar(project), center_s), Paragraph(ar("المشروع"), style_info_right)],
+            [Paragraph("Date", style_info_left), Paragraph(datetime.now().strftime('%Y-%m-%d'), center_s), Paragraph(ar("التاريخ"), style_info_right)],
+        ]
+        info_table = Table(info_data, colWidths=[5.5*cm, 6*cm, 5.5*cm])
+        info_table.setStyle(TableStyle([('LINEBELOW', (0,0), (-1,-1), 0.3, colors.lightgrey), ('BOTTOMPADDING', (0,0), (-1,-1), 10), ('TOPPADDING', (0,0), (-1,-1), 10), ('VALIGN', (0,0), (-1,-1), 'MIDDLE')]))
+        elements.append(info_table)
+        elements.append(Spacer(1, 25))
+
+        table_data = [["Code / " + ar("الكود"), "Item / " + ar("المادة"), "Unit / " + ar("الوحدة"), "Qty / " + ar("الكمية"), "Project / " + ar("المشروع")]]
+        p_cell = ParagraphStyle('p', fontName='ArabicFont', fontSize=10, alignment=1)
+        for entry in cart_items_list:
+            table_data.append([
+                Paragraph(ar(str(entry.get('code', ''))), p_cell),
+                Paragraph(ar(str(entry.get('item', ''))), p_cell),
+                Paragraph(ar(str(entry.get('unit', ''))), p_cell),
+                Paragraph(f"{float(entry.get('qty', 0)):.2f}", p_cell),
+                Paragraph(ar(str(entry.get('project', ''))), p_cell)
+            ])
+        for _ in range(max(0, 10 - len(cart_items_list))):
+            table_data.append(["", "", "", "", ""])
+
+        items_table = Table(table_data, colWidths=[3*cm, 6*cm, 2.5*cm, 2.5*cm, 3*cm])
+        items_table.setStyle(TableStyle([
+            ('BACKGROUND', (0,0), (-1,0), colors.HexColor("#0A4D68")),
+            ('TEXTCOLOR', (0,0), (-1,0), colors.white),
+            ('FONTNAME', (0,0), (-1,-1), 'ArabicFont'),
+            ('FONTSIZE', (0,0), (-1,-1), 10),
+            ('ALIGN', (0,0), (-1,-1), 'CENTER'),
+            ('VALIGN', (0,0), (-1,-1), 'MIDDLE'),
+            ('GRID', (0,0), (-1,-1), 0.3, colors.lightgrey),
+            ('ROWHEIGHT', (0,0), (-1,-1), 18),
+        ]))
+        elements.append(items_table)
+        elements.append(Spacer(1, 40))
+
+        style_signature = ParagraphStyle('SignStyle', parent=style_normal, fontName='ArabicFont', fontSize=12, alignment=TA_RIGHT)
+        elements.append(Paragraph(ar("توقيع المستلم: ________________________________"), style_signature))
+
+        def add_watermark(canvas, doc):
+            canvas.saveState()
+            try:
+                w, h = A4
+                if os.path.exists("watermark.png"):
+                    canvas.setFillAlpha(0.10)
+                    canvas.drawImage("watermark.png", w/2 - 7*cm, h/2 - 7*cm, width=14*cm, height=14*cm, preserveAspectRatio=True, mask='auto')
+                canvas.setFillAlpha(0.25)
+                canvas.setFillColorRGB(0.6, 0.6, 0.6)
+                canvas.setFont("Helvetica-Bold", 18)
+                canvas.drawCentredString(w / 2, 1.5 * cm, "TALAL STORE")
+            except Exception:
+                pass
+            canvas.restoreState()
+
+        cpdf.build(elements, onFirstPage=add_watermark, onLaterPages=add_watermark)
+        buffer.seek(0)
+        return buffer
+    except Exception as e:
+        print(f"Error generating PDF: {e}")
+        return None
+
 def save_invoice_web(recipient, project_name, cart):
-if not cart:
-st.warning(t("⚠️ Cart is empty.", "⚠️ العربة فارغة."))
-return False
-conn = get_db_connection()
-c = conn.cursor(dictionary=True, buffered=True)
-try:
-last_val = get_setting("last_inv")
-invoice_no = int(last_val if last_val and str(last_val).isdigit() else 1000) + 1
-for entry in cart:
-code = entry.get('code')
-item = entry.get('item')
-item_source_proj = entry.get('project')
-qty = float(entry.get('qty', 0))
-c.execute("SELECT qty FROM inventory WHERE code=%s AND (project=%s OR project_name=%s)", (code, item_source_proj, item_source_proj))
-res = c.fetchone()
-current_qty = float(res['qty']) if res else 0.0
-if qty > current_qty:
-st.error(t(f"❌ Insufficient qty for {item} in {item_source_proj}.", f"❌ كمية {item} غير كافية في {item_source_proj}."))
-conn.rollback()
-return False
-c.execute("UPDATE inventory SET qty = qty - %s WHERE code=%s AND (project=%s OR project_name=%s)", (qty, code, item_source_proj, item_source_proj))
-c.execute("""
-INSERT INTO transactions (date, doc_no, code, item, qty, type, person, project, unit, price, supplier)
-VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
-""", (datetime.now(), invoice_no, code, item, qty, "OUT", recipient, project_name, entry.get('unit'), entry.get('price'), entry.get('supplier')))
-conn.commit()
-set_setting("last_inv", str(invoice_no))
-st.cache_data.clear()
-return True
-except Exception as e:
-if conn:
-conn.rollback()
-st.error(f"❌ Database Error: {e}")
-return False
-finally:
-if c:
-c.close()
-if conn:
-conn.close()
+    if not cart:
+        st.warning(t("⚠️ Cart is empty.", "⚠️ العربة فارغة."))
+        return False
+    conn = get_db_connection()
+    c = conn.cursor(dictionary=True, buffered=True)
+    try:
+        last_val = get_setting("last_inv")
+        invoice_no = int(last_val if last_val and str(last_val).isdigit() else 1000) + 1
+        for entry in cart:
+            code = entry.get('code')
+            item = entry.get('item')
+            item_source_proj = entry.get('project')
+            qty = float(entry.get('qty', 0))
+
+            c.execute("SELECT qty FROM inventory WHERE code=%s AND (project=%s OR project_name=%s)", (code, item_source_proj, item_source_proj))
+            res = c.fetchone()
+            current_qty = float(res['qty']) if res else 0.0
+
+            if qty > current_qty:
+                st.error(t(f"❌ Insufficient qty for {item} in {item_source_proj}.", f"❌ كمية {item} غير كافية في {item_source_proj}."))
+                conn.rollback()
+                return False
+
+            c.execute("UPDATE inventory SET qty = qty - %s WHERE code=%s AND (project=%s OR project_name=%s)", (qty, code, item_source_proj, item_source_proj))
+            c.execute("""
+                INSERT INTO transactions (date, doc_no, code, item, qty, type, person, project, unit, price, supplier)
+                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+            """, (datetime.now(), invoice_no, code, item, qty, "OUT", recipient, project_name, entry.get('unit'), entry.get('price'), entry.get('supplier')))
+
+        conn.commit()
+        set_setting("last_inv", str(invoice_no))
+        st.cache_data.clear()
+        return True
+    except Exception as e:
+        if conn:
+            conn.rollback()
+        st.error(f"❌ Database Error: {e}")
+        return False
+    finally:
+        if c:
+            c.close()
+        if conn:
+            conn.close()
+
 def add_user_web_ui():
-st.subheader(t("Add New User", "إضافة مستخدم جديد"))
-with st.form("new_user_form"):
-col1, col2 = st.columns(2)
-with col1:
-u_ent = st.text_input(t("Username", "اسم المستخدم"))
-with col2:
-p_ent = st.text_input(t("Password", "كلمة المرور"), type="password")
-r_cb = st.selectbox(t("Role", "الرتبة"), ["admin", "employee"], index=1)
-st.markdown(t("Access Permissions:", "صلاحيات الوصول:"))
-perms = {
-"inv": st.checkbox(t("Manage Inventory", "إدارة المخزن"), value=True),
-"bill": st.checkbox(t("Issue Invoices", "إصدار فواتير"), value=True),
-"rep": st.checkbox(t("View Reports", "عرض التقارير"), value=True),
-"set": st.checkbox(t("System Settings", "إعدادات النظام"), value=False),
-"bak": st.checkbox(t("Backup", "النسخ الاحتياطي"), value=False)
-}
-if st.form_submit_button(t("Save New User", "حفظ المستخدم الجديد")):
-if not u_ent or not p_ent:
-st.warning(t("Username and password must be filled", "يجب تعبئة الاسم وكلمة المرور"))
-return
-conn = get_db_connection()
-c = conn.cursor()
-try:
-c.execute("SELECT username FROM users WHERE username=%s", (u_ent,))
-if c.fetchone():
-st.error(t("Username already exists", "اسم المستخدم موجود بالفعل"))
-return
-hashed_pwd = bcrypt.hashpw(p_ent.encode(), bcrypt.gensalt()).decode()
-c.execute("""INSERT INTO users (username, password, role, can_inventory, can_invoice, can_reports, can_settings, can_backup)
-VALUES (%s, %s, %s, %s, %s, %s, %s, %s)""",
-(u_ent, hashed_pwd, r_cb, perms["inv"], perms["bill"], perms["rep"], perms["set"], perms["bak"]))
-conn.commit()
-st.cache_data.clear()
-st.success(t(f"Added {u_ent} successfully.", f"تمت إضافة {u_ent} بنجاح."))
-except Exception as e:
-st.error(t(f"Database Error: {e}", f"خطأ في قاعدة البيانات: {e}"))
-finally:
-c.close()
-conn.close()
+    st.subheader(t("Add New User", "إضافة مستخدم جديد"))
+    with st.form("new_user_form"):
+        col1, col2 = st.columns(2)
+        with col1:
+            u_ent = st.text_input(t("Username", "اسم المستخدم"))
+        with col2:
+            p_ent = st.text_input(t("Password", "كلمة المرور"), type="password")
+        r_cb = st.selectbox(t("Role", "الرتبة"), ["admin", "employee"], index=1)
+        st.markdown(t("**Access Permissions:**", "**صلاحيات الوصول:**"))
+        perms = {
+            "inv": st.checkbox(t("Manage Inventory", "إدارة المخزن"), value=True),
+            "bill": st.checkbox(t("Issue Invoices", "إصدار فواتير"), value=True),
+            "rep": st.checkbox(t("View Reports", "عرض التقارير"), value=True),
+            "set": st.checkbox(t("System Settings", "إعدادات النظام"), value=False),
+            "bak": st.checkbox(t("Backup", "النسخ الاحتياطي"), value=False)
+        }
+        if st.form_submit_button(t("Save New User", "حفظ المستخدم الجديد")):
+            if not u_ent or not p_ent:
+                st.warning(t("Username and password must be filled", "يجب تعبئة الاسم وكلمة المرور"))
+                return
+            conn = get_db_connection()
+            c = conn.cursor()
+            try:
+                c.execute("SELECT username FROM users WHERE username=%s", (u_ent,))
+                if c.fetchone():
+                    st.error(t("Username already exists", "اسم المستخدم موجود بالفعل"))
+                    return
+                hashed_pwd = bcrypt.hashpw(p_ent.encode(), bcrypt.gensalt()).decode()
+                c.execute("""INSERT INTO users (username, password, role, can_inventory, can_invoice, can_reports, can_settings, can_backup)
+                             VALUES (%s, %s, %s, %s, %s, %s, %s, %s)""",
+                          (u_ent, hashed_pwd, r_cb, perms["inv"], perms["bill"], perms["rep"], perms["set"], perms["bak"]))
+                conn.commit()
+                st.cache_data.clear()
+                st.success(t(f"Added {u_ent} successfully.", f"تمت إضافة {u_ent} بنجاح."))
+            except Exception as e:
+                st.error(t(f"Database Error: {e}", f"خطأ في قاعدة البيانات: {e}"))
+            finally:
+                c.close()
+                conn.close()
+
 def backup_database_web():
-backup_dir = "backups"
-os.makedirs(backup_dir, exist_ok=True)
-file_name = f"Backup_{datetime.now().strftime('%Y%m%d_%H%M')}.sql"
-file_path = os.path.join(backup_dir, file_name)
-try:
-mysqldump_path = shutil.which("mysqldump")
-if not mysqldump_path:
-st.info(t("Use TiDB Cloud console or Excel Export for cloud backups.", "يمكنك تصدير البيانات بصيغة Excel من قسم الاستيراد والتصدير أو عبر لوحة تحكم TiDB Cloud."))
-return
-env = os.environ.copy()
-env["MYSQL_PWD"] = MYSQL_PASS
-subprocess.run([mysqldump_path, "-h", MYSQL_HOST, "-P", str(MYSQL_PORT), "-u", MYSQL_USER, MYSQL_DB], stdout=open(file_path, 'w'), check=True, env=env)
-with open(file_path, "rb") as f:
-st.download_button("📥 Download Backup File", f.read(), file_name=file_name, mime="application/sql")
-st.success("✅ Backup created successfully")
-except Exception as e:
-st.error(str(e))
-
-تهيئة متغيرات الجلسة
-
+    backup_dir = "backups"
+    os.makedirs(backup_dir, exist_ok=True)
+    file_name = f"Backup_{datetime.now().strftime('%Y%m%d_%H%M')}.sql"
+    file_path = os.path.join(backup_dir, file_name)
+    try:
+        mysqldump_path = shutil.which("mysqldump")
+        if not mysqldump_path:
+            st.info(t("Use TiDB Cloud console or Excel Export for cloud backups.", "يمكنك تصدير البيانات بصيغة Excel من قسم الاستيراد والتصدير أو عبر لوحة تحكم TiDB Cloud."))
+            return
+        env = os.environ.copy()
+        env["MYSQL_PWD"] = MYSQL_PASS
+        subprocess.run([mysqldump_path, "-h", MYSQL_HOST, "-P", str(MYSQL_PORT), "-u", MYSQL_USER, MYSQL_DB], stdout=open(file_path, 'w'), check=True, env=env)
+        with open(file_path, "rb") as f:
+            st.download_button("📥 Download Backup File", f.read(), file_name=file_name, mime="application/sql")
+        st.success("✅ Backup created successfully")
+    except Exception as e:
+        st.error(str(e))
+# تهيئة متغيرات الجلسة
 if "lang" not in st.session_state:
-st.session_state["lang"] = get_setting("lang") or "ar"
+    st.session_state["lang"] = get_setting("lang") or "ar"
 if 'logged_in' not in st.session_state:
-st.session_state['logged_in'] = False
+    st.session_state['logged_in'] = False
 if 'user_role' not in st.session_state:
-st.session_state['user_role'] = None
+    st.session_state['user_role'] = None
 if 'cart_items' not in st.session_state:
-st.session_state['cart_items'] = []
+    st.session_state['cart_items'] = []
 if 'last_pdf' not in st.session_state:
-st.session_state['last_pdf'] = None
+    st.session_state['last_pdf'] = None
 if 'username' not in st.session_state:
-st.session_state['username'] = ""
+    st.session_state['username'] = ""
 
-=========================
-
-
-🔐 شاشة تسجيل الدخول
-
-
-=========================
-
+# =========================
+# 🔐 شاشة تسجيل الدخول
+# =========================
 if not st.session_state.get('logged_in', False):
-if "login_attempts" not in st.session_state:
-st.session_state["login_attempts"] = 0
-st.markdown("""
+    if "login_attempts" not in st.session_state:
+        st.session_state["login_attempts"] = 0
 
-.stApp { background: linear-gradient(135deg, #0A4D68, #088395); }
-[data-testid="stVerticalBlock"] > div:has(div.login-header) {
-background: rgba(255, 255, 255, 0.1);
-backdrop-filter: blur(20px);
-padding: 40px;
-border-radius: 25px;
-box-shadow: 0 15px 35px rgba(0,0,0,0.3);
-max-width: 450px;
-margin: auto;
-color: white;
-}
-.welcome-title { font-size: 22px; font-weight: bold; margin-top: 15px; text-align: center;}
-.welcome-subtitle { font-size: 15px; opacity: 0.85; margin-bottom: 25px; text-align: center;}
-input { border-radius: 12px !important; }
-div[data-testid="stButton"] button {
-background: #FFD369 !important;
-color: black !important;
-border-radius: 12px !important;
-height: 3em !important;
-font-weight: bold !important;
-}
+    st.markdown("""
+    <style>
+    .stApp { background: linear-gradient(135deg, #0A4D68, #088395); }
+    [data-testid="stVerticalBlock"] > div:has(div.login-header) {
+        background: rgba(255, 255, 255, 0.1);
+        backdrop-filter: blur(20px);
+        padding: 40px;
+        border-radius: 25px;
+        box-shadow: 0 15px 35px rgba(0,0,0,0.3);
+        max-width: 450px;
+        margin: auto;
+        color: white;
+    }
+    .welcome-title { font-size: 22px; font-weight: bold; margin-top: 15px; text-align: center;}
+    .welcome-subtitle { font-size: 15px; opacity: 0.85; margin-bottom: 25px; text-align: center;}
+    input { border-radius: 12px !important; }
+    div[data-testid="stButton"] button {
+        background: #FFD369 !important;
+        color: black !important;
+        border-radius: 12px !important;
+        height: 3em !important;
+        font-weight: bold !important;
+    }
+    </style>
+    """, unsafe_allow_html=True)
 
-""", unsafe_allow_html=True)
-with st.container():
-st.markdown('', unsafe_allow_html=True)
-logo_path = os.path.join(os.getcwd(), "uploads", "logo.png")
-if os.path.exists(logo_path):
-st.image(logo_path, width=180)
-st.markdown("""
-مرحباً بكم في مستودع الراجحي للبناء والتعمير
-Welcome to Alrajhi Construction & Supply Warehouse
-""", unsafe_allow_html=True)
-user = st.text_input("Username", key="login_user", placeholder="اسم المستخدم")
-pwd = st.text_input("Password", type="password", key="login_pass", placeholder="كلمة المرور")
-if st.button("Login", use_container_width=True):
-if not user or not pwd:
-st.warning("Please enter username and password")
-else:
-conn = get_db_connection()
-if conn:
-c = conn.cursor(dictionary=True)
-try:
-c.execute("SELECT username, password, role FROM users WHERE username=%s", (user,))
-result = c.fetchone()
-if result:
-stored_pwd = result['password']
-is_correct = False
-try:
-if bcrypt.checkpw(pwd.encode('utf-8'), stored_pwd.encode('utf-8')):
-is_correct = True
-except ValueError:
-if pwd == stored_pwd:
-is_correct = True
-if is_correct:
-st.session_state['logged_in'] = True
-st.session_state['user_role'] = str(result['role']).lower()
-st.session_state['username'] = result['username']
-st.session_state["login_attempts"] = 0
-st.rerun()
-else:
-st.session_state["login_attempts"] += 1
-st.error("❌ بيانات الدخول غير صحيحة")
-else:
-st.error("❌ المستخدم غير موجود")
-except Exception as e:
-st.error(f"Error: {e}")
-finally:
-c.close()
-conn.close()
+    with st.container():
+        st.markdown('<div class="login-header"></div>', unsafe_allow_html=True)
+        logo_path = os.path.join(os.getcwd(), "uploads", "logo.png")
+        if os.path.exists(logo_path):
+            st.image(logo_path, width=180)
 
-=========================
+        st.markdown("""
+            <div class="welcome-title">مرحباً بكم في مستودع الراجحي للبناء والتعمير</div>
+            <div class="welcome-subtitle">Welcome to Alrajhi Construction & Supply Warehouse</div>
+        """, unsafe_allow_html=True)
 
+        user = st.text_input("Username", key="login_user", placeholder="اسم المستخدم")
+        pwd = st.text_input("Password", type="password", key="login_pass", placeholder="كلمة المرور")
 
-🏢 واجهة النظام الرئيسية (بعد الدخول)
+        if st.button("Login", use_container_width=True):
+            if not user or not pwd:
+                st.warning("Please enter username and password")
+            else:
+                conn = get_db_connection()
+                if conn:
+                    c = conn.cursor(dictionary=True)
+                    try:
+                        c.execute("SELECT username, password, role FROM users WHERE username=%s", (user,))
+                        result = c.fetchone()
+                        if result:
+                            stored_pwd = result['password']
+                            is_correct = False
+                            try:
+                                if bcrypt.checkpw(pwd.encode('utf-8'), stored_pwd.encode('utf-8')):
+                                    is_correct = True
+                            except ValueError:
+                                if pwd == stored_pwd:
+                                    is_correct = True
 
+                            if is_correct:
+                                st.session_state['logged_in'] = True
+                                st.session_state['user_role'] = str(result['role']).lower()
+                                st.session_state['username'] = result['username']
+                                st.session_state["login_attempts"] = 0
+                                st.rerun()
+                            else:
+                                st.session_state["login_attempts"] += 1
+                                st.error("❌ بيانات الدخول غير صحيحة")
+                        else:
+                            st.error("❌ المستخدم غير موجود")
+                    except Exception as e:
+                        st.error(f"Error: {e}")
+                    finally:
+                        c.close()
+                        conn.close()
 
-=========================
-
+# =========================
+# 🏢 واجهة النظام الرئيسية (بعد الدخول)
+# =========================
 if st.session_state.get('logged_in', False):
-try:
-stock_value, stock_units, user_count = get_dashboard_metrics()
-except:
-stock_value, stock_units, user_count = 0, 0, 0
-st.markdown(f"""
+    try:
+        stock_value, stock_units, user_count = get_dashboard_metrics()
+    except:
+        stock_value, stock_units, user_count = 0, 0, 0
 
-🏢 {t('Management Dashboard', 'لوحة الإدارة')}
-👤 {st.session_state['username']} | ● Online
-""", unsafe_allow_html=True)
-m1, m2, m3 = st.columns(3)
-if st.session_state.get('user_role') == 'admin':
-m1.metric(t("Stock Value", "قيمة المخزون"), f"{stock_value:,.2f} SAR")
-else:
-m1.metric(t("Inventory", "المخزون"), f"{stock_units:,.0f} Units")
-m2.metric(t("Total Units", "إجمالي الوحدات"), f"{stock_units:,.0f}")
-m3.metric(t("Active Users", "المستخدمين"), user_count, "Live")
-current_lang = st.session_state.get("lang", "ar")
-if st.sidebar.button(f"🌐 Change Language ({'AR' if current_lang == 'en' else 'EN'})"):
-new_lang = "ar" if current_lang == "en" else "en"
-set_setting("lang", new_lang)
-st.session_state["lang"] = new_lang
-st.rerun()
-all_menu_map = {
-"inventory": t("📦 Inventory", "📦 المخزن"),
-"issue_invoice": t("🧾 Issue Invoice", "🧾 صرف فاتورة"),
-"invoice_mgmt": t("📄 Invoice Management", "📄 إدارة الفواتير"),
-"reports": t("📊 Reports", "📊 التقارير"),
-"import_export": t("📁 Import/Export Excel", "📁 استيراد/تصدير"),
-"stock_audit": t("📋 Stock Audit", "📋 جرد المخزون"),
-"supplier_receipts": t("📂 Supplier Receipts", "📂 سندات الموردين"),
-"equipment_custody": t("📂 Equipment Custody", "📂 العهد"),
-"settings": t("⚙️ Settings & Users", "⚙️ الإعدادات")
-}
-current_user = st.session_state.get('username')
-user_role = st.session_state.get('user_role')
-user_allowed_keys = list(all_menu_map.keys()) if user_role == 'admin' else get_user_menu_perms(current_user)
-menu_options = [{"key": key, "label": all_menu_map[key]} for key in user_allowed_keys if key in all_menu_map]
-if menu_options:
-menu_labels = [opt["label"] for opt in menu_options]
-menu_choice = st.sidebar.radio(t("Go to:", "انتقل إلى:"), menu_labels)
-menu_key = next(opt["key"] for opt in menu_options if opt["label"] == menu_choice)
-else:
-st.sidebar.warning(t("No Permissions Assigned", "لم يتم تعيين صلاحيات وصول لك"))
-menu_key = None
-# ======================================
-# 1️⃣ إدارة المخزون
-# ======================================
-if menu_key == "inventory":
-st.session_state['last_pdf'] = None
-st.session_state['last_inv_no'] = None
-st.header(t("📦 Inventory Management", "📦 إدارة المخزون"))
-projects = get_projects_list()
-selected_project = st.selectbox(t("Select Project", "اختر المشروع"), projects, key="inv_main_sel")
-tabs = st.tabs([
-t("View Inventory", "عرض المخزون"),
-t("Add / Edit Item", "إضافة / تعديل صنف"),
-t("Transfer Items", "نقل مواد"),
-t("Project Summary", "جرد المشاريع")
-])
-with tabs[0]:
-view_option = st.radio(t("View Mode", "طريقة العرض"), [t("Full Inventory", "كامل المخزون"), t("By Project", "حسب المشروع")], horizontal=True, key="v_mode_secure")
-df = load_inventory_cached().copy()
-if view_option != t("Full Inventory", "كامل المخزون") and not df.empty:
-df = df[(df['project_name'] == selected_project) | (df['project'] == selected_project)]
-if 'main_qty' in df.columns:
-df = df.drop(columns=['main_qty'])
-search_q = st.text_input(t("Quick Search", "بحث سريع"), key="search_inv_main")
-if search_q and not df.empty:
-df = df[df['item'].astype(str).str.contains(search_q, case=False, na=False) | df['code'].astype(str).str.contains(search_q, case=False, na=False)]
-if not df.empty:
-st.dataframe(df, use_container_width=True)
-else:
-st.info(t("No items found", "لا توجد أصناف لهذا المشروع حالياً"))
-with tabs[1]:
-st.subheader(t("Add or Edit Items", "إضافة أو تعديل الأصناف"))
-target_p = selected_project
-if "receipt_cart" not in st.session_state:
-st.session_state["receipt_cart"] = []
-if "receipt_pdf" not in st.session_state:
-st.session_state["receipt_pdf"] = None
-code = st.text_input(t("Item Code", "كود الصنف"), key="input_code")
-name = st.text_input(t("Item Name", "اسم الصنف"), key="input_name")
-supplier = st.text_input(t("Supplier", "المورد"), key="input_supp")
-col1, col2 = st.columns(2)
-with col1:
-qty = st.number_input(t("Quantity", "الكمية"), min_value=0.0, step=1.0, key="input_qty")
-with col2:
-price = st.number_input(t("Price", "السعر"), min_value=0.0, step=1.0, key="input_price")
-unit = st.text_input(t("Unit", "الوحدة"), key="input_unit")
-if st.button(t("➕ Add To Receipt", "➕ إضافة لسند الاستلام"), use_container_width=True, key="btn_add_receipt"):
-if not code or not name or qty <= 0:
-st.error(t("Code, Name and Quantity required", "يجب إدخال الكود والاسم والكمية"))
-else:
-st.session_state["receipt_cart"].append({"code": code, "item": name, "qty": qty, "unit": unit, "price": price, "supplier": supplier, "project": target_p})
-st.success(t("Added to receipt", "تمت الإضافة إلى سند الاستلام"))
-st.rerun()
-if st.session_state["receipt_cart"]:
-st.markdown("### 📋 سند الاستلام")
-st.dataframe(pd.DataFrame(st.session_state["receipt_cart"]), use_container_width=True)
-col_r1, col_r2 = st.columns(2)
-with col_r1:
-if st.button(t("🗑 Clear Receipt", "🗑 مسح السند"), use_container_width=True, key="btn_clear_receipt"):
-st.session_state["receipt_cart"] = []
-st.rerun()
-with col_r2:
-if st.button(t("🖨 Save & Print Receipt", "🖨 حفظ وطباعة السند"), use_container_width=True, key="btn_save_receipt_main"):
-try:
-conn = get_db_connection()
-cursor = conn.cursor()
-doc_no = f"REC-{datetime.now().strftime('%Y%m%d%H%M%S')}"
-for row in st.session_state["receipt_cart"]:
-cursor.execute("SELECT id FROM inventory WHERE code=%s AND (project_name=%s OR project=%s)", (row["code"], target_p, target_p))
-if cursor.fetchone():
-cursor.execute("UPDATE inventory SET qty = qty + %s, price = %s, supplier = %s WHERE code=%s AND (project_name=%s OR project=%s)",
-(row["qty"], row["price"], row["supplier"], row["code"], target_p, target_p))
-else:
-cursor.execute("INSERT INTO inventory (code, item, qty, unit, price, supplier, project, project_name) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
-(row["code"], row["item"], row["qty"], row["unit"], row["price"], row["supplier"], target_p, target_p))
-cursor.execute("INSERT INTO transactions (date, doc_no, type, code, item, qty, price, project, user) VALUES (NOW(), %s, 'IN', %s, %s, %s, %s, %s, %s)",
-(doc_no, row["code"], row["item"], row["qty"], row["price"], target_p, current_user))
-conn.commit()
-conn.close()
-st.cache_data.clear()
-pdf_buffer = generate_issue_pdf_web("المستودع", target_p, doc_no, "سند استلام مواد", st.session_state["receipt_cart"])
-if pdf_buffer:
-st.session_state["receipt_pdf"] = pdf_buffer.getvalue()
-st.session_state["receipt_cart"] = []
-st.success(t("Receipt saved successfully", "تم حفظ المواد وإنشاء سند الاستلام وتحديث التقارير!"))
-st.rerun()
-except Exception as e:
-st.error(f"Error: {e}")
-if st.session_state.get("receipt_pdf"):
-st.download_button("📥 تحميل سند الاستلام PDF", data=st.session_state["receipt_pdf"], file_name="Receipt_IN.pdf", mime="application/pdf", use_container_width=True, key="btn_download_receipt_pdf")
-st.markdown("---")
-col_add, col_delete = st.columns(2)
-with col_add:
-if st.button(t("💾 Save Item", "💾 حفظ الصنف"), use_container_width=True, key="btn_save_item"):
-if not code or not name:
-st.error(t("Code and Name required", "الكود والاسم مطلوبان"))
-else:
-conn = get_db_connection()
-cursor = conn.cursor()
-cursor.execute("SELECT id FROM inventory WHERE code=%s AND (project_name=%s OR project=%s)", (code, target_p, target_p))
-exists = cursor.fetchone()
-doc_no_manual = f"MAN-{datetime.now().strftime('%Y%m%d%H%M%S')}"
-if exists:
-cursor.execute("UPDATE inventory SET item=%s, supplier=%s, qty=qty+%s, price=%s, unit=%s, project=%s, project_name=%s WHERE code=%s AND (project_name=%s OR project=%s)",
-(name, supplier, qty, price, unit, target_p, target_p, code, target_p, target_p))
-else:
-cursor.execute("INSERT INTO inventory (code, item, supplier, qty, price, unit, project, project_name) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
-(code, name, supplier, qty, price, unit, target_p, target_p))
-cursor.execute("INSERT INTO transactions (date, doc_no, type, code, item, qty, price, project, user) VALUES (NOW(), %s, 'IN', %s, %s, %s, %s, %s, %s)",
-(doc_no_manual, code, name, qty, price, target_p, current_user))
-conn.commit()
-conn.close()
-st.cache_data.clear()
-st.success(t("Saved successfully", "تم الحفظ بنجاح"))
-st.rerun()
-with col_delete:
-if current_user != "zizo":
-if st.button(t("🗑 Delete Item", "🗑 حذف الصنف"), use_container_width=True, key="btn_delete_main"):
-if not code:
-st.warning(t("Enter code first", "ادخل الكود أولاً"))
-else:
-conn = get_db_connection()
-cursor = conn.cursor()
-cursor.execute("DELETE FROM inventory WHERE code=%s AND (project_name=%s OR project=%s)", (code, selected_project, selected_project))
-conn.commit()
-conn.close()
-st.cache_data.clear()
-st.success(t("Item deleted", "تم حذف الصنف من المخزن"))
-st.rerun()
-with tabs[2]:
-if current_user != "zizo":
-st.subheader(t("🔄 Transfer Between Projects", "🔄 نقل مواد بين المشاريع"))
-col_from, col_to = st.columns(2)
-with col_from:
-from_project = st.selectbox(t("From Project", "من مشروع"), [t("Full Inventory", "كامل المخزون")] + projects, key="t_from_sel")
-with col_to:
-to_project = st.selectbox(t("To Project", "إلى مشروع"), projects, key="t_to_sel")
-if from_project == to_project:
-st.warning(t("Cannot transfer to same project", "لا يمكن النقل لنفس المشروع"))
-else:
-search_t = st.text_input(t("Search Item", "بحث عن صنف (اسم أو كود)"), key="s_trans_item")
-df_all = load_inventory_cached()
-df_pos = df_all[df_all['qty'] > 0]
-if from_project != t("Full Inventory", "كامل المخزون"):
-df_pos = df_pos[(df_pos['project'] == from_project) | (df_pos['project_name'] == from_project)]
-if search_t:
-df_pos = df_pos[df_pos['item'].astype(str).str.contains(search_t, case=False, na=False) | df_pos['code'].astype(str).str.contains(search_t, case=False, na=False)]
-if not df_pos.empty:
-item_d = {f"{r['item']} ({r['code']}) | Source: {r['project'] or r['project_name']}": r for _, r in df_pos.iterrows()}
-sel_label = st.selectbox(t("Select Item", "اختر الصنف"), list(item_d.keys()), key="t_sel")
-i_data = item_d[sel_label]
-actual_source = i_data['project'] if i_data['project'] else i_data['project_name']
-t_qty_input = st.number_input(t("Qty", "الكمية"), min_value=0.1, max_value=float(i_data['qty']), value=min(1.0, float(i_data['qty'])))
-if st.button(t("🚚 Transfer", "🚚 تنفيذ النقل"), use_container_width=True, type="primary"):
-conn = get_db_connection()
-cursor = conn.cursor()
-try:
-cursor.execute("UPDATE inventory SET qty = qty - %s WHERE code=%s AND (project=%s OR project_name=%s)", (t_qty_input, i_data['code'], actual_source, actual_source))
-cursor.execute("SELECT id FROM inventory WHERE code=%s AND (project=%s OR project_name=%s)", (i_data['code'], to_project, to_project))
-target_record = cursor.fetchone()
-if target_record:
-cursor.execute("UPDATE inventory SET qty = qty + %s WHERE id=%s", (t_qty_input, target_record[0]))
-else:
-cursor.execute("INSERT INTO inventory (code, item, qty, price, unit, supplier, project, project_name) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
-(i_data['code'], i_data['item'], t_qty_input, i_data['price'], i_data['unit'], i_data['supplier'], to_project, to_project))
-conn.commit()
-st.cache_data.clear()
-st.success(t(f"Successfully transferred {t_qty_input} to {to_project}", f"تم نقل {t_qty_input} بنجاح إلى {to_project}"))
-st.rerun()
-except Exception as e:
-conn.rollback()
-st.error(f"Error: {e}")
-finally:
-conn.close()
-else:
-st.info(t("No items matching your search", "لا توجد أصناف تطابق بحثك"))
-with tabs[3]:
-st.subheader(t("📊 Inventory Summary by Project", "📊 ملخص المخزون حسب المشروع"))
-df_inv_all = load_inventory_cached()
-if not df_inv_all.empty:
-df_inv_all['project_label'] = df_inv_all['project_name'].fillna(df_inv_all['project'])
-df_inv_all['val'] = df_inv_all['qty'] * df_inv_all['price']
-df_summary = df_inv_all.groupby('project_label', as_index=False).agg(
-total_items=('id', 'count'),
-total_qty=('qty', 'sum'),
-total_value=('val', 'sum')
-).sort_values('total_value', ascending=False)
-df_summary.columns = [t("Project Name", "اسم المشروع"), t("Items Count", "عدد الأصناف"), t("Total Qty", "إجمالي الكمية"), t("Inventory Value", "قيمة المخزون (ريال)")]
-st.metric(t("Total Global Inventory Value", "إجمالي قيمة مخزون الشركة"), f"{df_summary[t('Inventory Value', 'قيمة المخزون (ريال)')].sum():,.2f} SR")
-st.dataframe(df_summary, use_container_width=True, hide_index=True)
-st.bar_chart(data=df_summary, x=t("Project Name", "اسم المشروع"), y=t("Inventory Value", "قيمة المخزون (ريال)"))
-else:
-st.info(t("No data available for summary.", "لا توجد بيانات متاحة للملخص."))
-# ======================================
-# 2️⃣ صرف فاتورة (سريع عبر الذاكرة المؤقتة)
-# ======================================
-elif menu_key == "issue_invoice":
-if 'cart_items' not in st.session_state:
-st.session_state['cart_items'] = []
-st.header(t("🧾 Create Material Issue Invoice", "🧾 إنشاء فاتورة صرف مواد"))
-col_inv1, col_inv2 = st.columns(2)
-with col_inv1:
-recipient = st.text_input(t("Recipient Name", "اسم المستلم"), key="inv_recipient")
-with col_inv2:
-project_name = st.selectbox(t("Project Name", "اسم المشروع"), get_projects_list(), key="inv_project_select")
-search_q = st.text_input(t("Quick search...", "بحث سريع عن مادة بالكود أو الاسم..."), key="inv_quick_search")
-if search_q:
-df_inv = load_inventory_cached()
-mask = df_inv['item'].astype(str).str.contains(search_q, case=False, na=False) | df_inv['code'].astype(str).str.contains(search_q, case=False, na=False)
-search_results = df_inv[mask].to_dict('records')
-if search_results:
-for r in search_results:
-c_btn, c_qty, c_info = st.columns(3)
-item_proj = str(r.get('project_name') or r.get('project') or "").strip()
-unique_key = f"{r['code']}_{r['id']}"
-max_available = float(r.get('qty', 0))
-proj_sel_clean = project_name.lower().replace("-", " ").split() if project_name else []
-item_proj_clean = item_proj.lower().replace("-", " ")
-is_project_match = any(word in item_proj_clean for word in proj_sel_clean if len(word) > 2)
-is_main_warehouse = "main" in item_proj_clean or "رئيسي" in item_proj_clean
-is_allowed = is_project_match or is_main_warehouse
-is_disabled = (max_available <= 0) or (not is_allowed)
-with c_qty:
-q_val = st.number_input(t("Qty", "الكمية"), min_value=0.0, max_value=max(0.0, max_available), value=min(1.0, max(0.0, max_available)), disabled=is_disabled, key=f"q_{unique_key}")
-with c_btn:
-st.markdown('', unsafe_allow_html=True)
-if st.button(t("➕ Add", "➕ إضافة"), key=f"add_{unique_key}", use_container_width=True, disabled=is_disabled):
-st.session_state['cart_items'].append({
-'code': r['code'], 'item': r['item'], 'project': item_proj,
-'qty': q_val, 'unit': r['unit'], 'price': r['price'], 'supplier': r['supplier']
-})
-st.rerun()
-with c_info:
-source_color = "green" if is_project_match else ("blue" if is_main_warehouse else "red")
-st.markdown(f"{r['item']} | {r['code']}  \n{t('Available Stock', 'المخزون المتاح')}: {max_available} {r['unit']} | :{source_color}[{item_proj}]")
-st.markdown("---")
-st.subheader(t("📊 Import via Excel", "📊 استيراد الفاتورة عبر إكسل"))
-uploaded_file = st.file_uploader(t("Upload Excel file (.xlsx) with 'code' and 'qty'", "ارفع ملف إكسل (.xlsx) يحتوي على 'code' و 'qty'"), type=["xlsx"], key="excel_invoice_import")
-if uploaded_file:
-try:
-df = pd.read_excel(uploaded_file)
-if 'code' not in df.columns or 'qty' not in df.columns:
-st.error(t("Excel must contain columns named 'code' and 'qty'", "يجب أن يحتوي ملف الإكسل على أعمدة بأسماء 'code' و 'qty'"))
-elif st.button(t("🚀 Process Excel & Add to Cart", "🚀 معالجة ملف الإكسل وإضافة المواد للسلة"), key="process_excel_btn"):
-if not project_name:
-st.warning(t("Please select a project first", "الرجاء اختيار المشروع أولاً قبل رفع الملف"))
-else:
-df_inv = load_inventory_cached()
-success_count = 0
-error_logs = []
-for index, row in df.iterrows():
-excel_code = str(row['code']).strip()
-try:
-excel_qty = float(row['qty'])
-except:
-excel_qty = 0.0
-line_no = index + 2
-if excel_qty <= 0:
-error_logs.append(f"السطر {line_no}: الكمية المطلوبة ({excel_qty}) غير صالحة.")
-continue
-matches = df_inv[df_inv['code'].astype(str).str.strip() == excel_code]
-if matches.empty:
-error_logs.append(f"السطر {line_no}: الكود '{excel_code}' غير موجود نهائياً بالمخزن.")
-continue
-r = matches.iloc[0].to_dict()
-max_available = float(r.get('qty', 0))
-item_proj = str(r.get('project_name') or r.get('project') or "").strip()
-proj_sel_clean = project_name.lower().replace("-", " ").split()
-item_proj_clean = item_proj.lower().replace("-", " ")
-is_project_match = any(word in item_proj_clean for word in proj_sel_clean if len(word) > 2)
-is_main_warehouse = "main" in item_proj_clean or "رئيسي" in item_proj_clean
-if not (is_project_match or is_main_warehouse):
-error_logs.append(f"السطر {line_no}: المادة تتبع لمشروع '{item_proj}' ولا يمكن صرفها للمشروع المختار.")
-continue
-if excel_qty > max_available:
-error_logs.append(f"السطر {line_no}: المادة '{r['item']}' كميتها المطلوبة ({excel_qty}) أكبر من المتاح ({max_available}).")
-continue
-st.session_state['cart_items'].append({
-'code': r['code'], 'item': r['item'], 'project': item_proj,
-'qty': excel_qty, 'unit': r['unit'], 'price': r['price'], 'supplier': r.get('supplier', '')
-})
-success_count += 1
-if success_count > 0:
-st.success(f"✅ تم إضافة {success_count} بند إلى السلة بنجاح!")
-if error_logs:
-with st.expander(t("View Import Warnings", "عرض تنبيهات وأخطاء الاستيراد")):
-for log in error_logs:
-st.warning(log)
-st.rerun()
-except Exception as excel_err:
-st.error(f"خطأ أثناء قراءة ملف الإكسل: {excel_err}")
-tab_cart, tab_return = st.tabs([t("🛒 Current Cart", "🛒 السلة الحالية"), t("↩️ Return Invoice", "↩️ مرتجع فواتير الصرف")])
-with tab_cart:
-if st.session_state['cart_items']:
-st.subheader(t("🛒 Selected Items", "🛒 المواد المختارة في السلة"))
-for i, item in enumerate(st.session_state['cart_items']):
-c1, c2, c3, c4 = st.columns([3, 1, 1, 0.5])
-with c1:
-st.write(f"{item['item']} ({item['code']})")
-with c2:
-st.write(f"{t('Qty', 'الكمية')}: {item['qty']}")
-with c3:
-st.write(f"{item['price']} {t('SAR', 'ريال')}")
-with c4:
-if st.button("❌", key=f"del_{i}"):
-st.session_state['cart_items'].pop(i)
-st.rerun()
-st.divider()
-col_clear, col_save = st.columns(2)
-with col_clear:
-if st.button(t("🗑 Clear Cart", "🗑 تفريغ السلة"), key="clear_cart_btn", use_container_width=True):
-st.session_state['cart_items'] = []
-st.rerun()
-with col_save:
-if st.button(t("✅ Save & Print", "✅ حفظ وطباعة"), type="primary", key="save_invoice_btn", use_container_width=True):
-if not recipient:
-st.error(t("Recipient required", "اسم المستلم مطلوب"))
-elif not project_name:
-st.error(t("Project required", "المشروع مطلوب"))
-else:
-last_val = get_setting("last_inv")
-new_no = int(last_val if last_val and str(last_val).isdigit() else 1000) + 1
-formatted_inv_no = f"{new_no:04d}"
-if save_invoice_web(recipient, project_name, st.session_state['cart_items']):
-pdf_buffer = generate_issue_pdf_web(recipient, project_name, formatted_inv_no, t("Issue Note", "سند صرف"), st.session_state['cart_items'])
-if pdf_buffer:
-st.session_state['last_pdf'] = pdf_buffer.getvalue()
-st.session_state['last_inv_no'] = formatted_inv_no
-st.success(f"✅ تم الحفظ برقم: {formatted_inv_no}")
-st.rerun()
-else:
-st.info(t("Cart is empty. Search and add items above.", "السلة فارغة. ابحث وأضف مواد أعلاه."))
-if st.session_state.get("last_pdf"):
-st.write("---")
-st.download_button(label=t("📥 Download PDF Now", "📥 تحميل الفاتورة الآن"), data=st.session_state["last_pdf"], file_name=f"Invoice_{st.session_state.get('last_inv_no','0001')}.pdf", mime="application/pdf", key="download_pdf_btn", use_container_width=True)
-if st.button(t("🆕 New Invoice", "🆕 فاتورة جديدة"), key="new_inv_btn", use_container_width=True):
-st.session_state['cart_items'] = []
-st.session_state['last_pdf'] = None
-st.rerun()
-with tab_return:
-st.subheader(t("↩️ Process Material Return", "↩️ معالجة مرتجع صرف المواد"))
-return_doc_no = st.text_input(t("Enter Invoice / Document Number to Return", "أدخل رقم الفاتورة أو المستند المراد إرجاعه للمستودع"), key="return_doc_input")
-if return_doc_no:
-conn = get_db_connection()
-cursor = conn.cursor(dictionary=True)
-cursor.execute("SELECT * FROM transactions WHERE doc_no=%s AND type='OUT'", (return_doc_no,))
-invoice_items = cursor.fetchall()
-conn.close()
-if invoice_items:
-st.info(f"📋 تم العثور على {len(invoice_items)} بند تابع للمستند رقم {return_doc_no}")
-df_ret = pd.DataFrame(invoice_items).rename(columns={'item': 'المادة', 'code': 'الكود', 'qty': 'الكمية المصرومة', 'project': 'المشروع', 'person': 'المستلم'})
-st.dataframe(df_ret[['المادة', 'الكود', 'الكمية المصرومة', 'المشروع', 'المستلم']], use_container_width=True)
-if st.button(t("Confirm Return Items to Stock", "🔄 تأكيد إرجاع المواد وعكس القيد بالمخزن"), type="primary", use_container_width=True, key="confirm_return_btn"):
-try:
-conn = get_db_connection()
-cursor = conn.cursor()
-for row in invoice_items:
-cursor.execute("UPDATE inventory SET qty = qty + %s WHERE code=%s AND (project=%s OR project_name=%s)", (row['qty'], row['code'], row['project'], row['project']))
-cursor.execute("INSERT INTO transactions (date, doc_no, code, item, qty, price, project, supplier, type) VALUES (NOW(), %s, %s, %s, %s, %s, %s, %s, 'IN')",
-(f"RET-{return_doc_no}", row['code'], row['item'], row['qty'], row['price'], row['project'], f"مرتجع من {row['person']}"))
-cursor.execute("DELETE FROM transactions WHERE id=%s", (row['id'],))
-conn.commit()
-conn.close()
-st.cache_data.clear()
-st.success(f"✅ تم معالجة المرتجع للمستند {return_doc_no} بنجاح، وأُعيدت كافة المواد للمخزن.")
-st.rerun()
-except Exception as return_err:
-st.error(f"خطأ أثناء تنفيذ المرتجع: {return_err}")
-else:
-st.warning(t("No outgoing invoice found with this number.", "لم يتم العثور على أي فاتورة صرف تحمل هذا الرقم في النظام."))
-# ======================================
-# 3️⃣ إدارة الفواتير
-# ======================================
-elif menu_key == "invoice_mgmt":
-st.header(t("📄 Invoice Management", "📄 إدارة الفواتير"))
-if "last_invoice_search" not in st.session_state:
-st.session_state["last_invoice_search"] = []
-st.subheader(t("🔎 Search & Print Invoice", "🔎 البحث وطباعة الفاتورة برقم السند"))
-search_doc = st.text_input(t("Enter Invoice No", "ادخل رقم السند / الفاتورة"))
-if st.button(t("Search", "بحث")):
-if not search_doc.strip().isdigit():
-st.error(t("Invoice must be numeric", "رقم السند يجب أن يكون رقماً"))
-else:
-conn = get_db_connection()
-if conn:
-c = conn.cursor(dictionary=True)
-try:
-c.execute("SELECT * FROM transactions WHERE doc_no = %s ORDER BY id ASC", (search_doc.strip(),))
-st.session_state["last_invoice_search"] = c.fetchall()
-finally:
-c.close()
-conn.close()
-results = st.session_state.get("last_invoice_search", [])
-if results:
-st.dataframe(pd.DataFrame(results), use_container_width=True)
-first_row = results[0]
-raw_doc = str(first_row.get('doc_no', ''))
-formatted_doc_no = raw_doc.zfill(4) if raw_doc.isdigit() else raw_doc
-recipient_val = str(first_row.get('person') or first_row.get('supplier') or '')
-project_val = str(first_row.get('project') or '')
-pdf_title = "Receipt Note" if first_row.get('type') == 'IN' else "Issue Note"
-cart_items_for_pdf = [{'code': r.get('code', ''), 'item': r.get('item', ''), 'unit': r.get('unit', ''), 'qty': r.get('qty', 0), 'project': r.get('project', project_val)} for r in results]
-pdf_buffer = generate_issue_pdf_web(recipient_val, project_val, formatted_doc_no, pdf_title, cart_items_for_pdf)
-st.divider()
-if pdf_buffer:
-pdf_bytes = pdf_buffer.getvalue()
-st.download_button(label=t(f"📥 Download PDF Invoice ({formatted_doc_no})", f"📥 تحميل الفاتورة بصيغة PDF ({formatted_doc_no})"), data=pdf_bytes, file_name=f"{pdf_title.replace(' ', '')}{formatted_doc_no}.pdf", mime="application/pdf", type="primary", use_container_width=True)
-base64_pdf = base64.b64encode(pdf_bytes).decode('utf-8')
-with st.expander(t("👁️ Preview PDF Invoice", "👁️ معاينة الفاتورة هنا"), expanded=True):
-st.markdown(f'', unsafe_allow_html=True)
-st.divider()
-st.subheader(t("⚙️ System Settings", "⚙️ إعدادات النظام"))
-if st.session_state.get('user_role') == 'admin':
-with st.expander(t("⚠️ Danger Zone: Reset Invoice Counter", "⚠️ منطقة العمليات الحساسة: إعادة ضبط عداد الفواتير")):
-if st.button(t("🔄 Reset Invoice Counter to 01", "🔄 إعادة ضبط الترقيم إلى 01"), type="secondary"):
-set_setting("last_inv", "0")
-st.warning("تم تصفير العداد إلى 0.")
-st.rerun()
-# ======================================
-# 4️⃣ التقارير
-# ======================================
-elif menu_key == "reports":
-st.header(t("📊 Reports & Analytics", "📊 التقارير والتحليلات"))
-user_projects = get_user_projects(st.session_state['username'])
-project_options = [t("All Projects", "كل المشاريع")] + user_projects
-selected_project = st.selectbox(t("Filter by Project", "تصفية حسب المشروع"), project_options)
-report_type = st.selectbox(t("Select Report Type", "اختر نوع التقرير"), [t("Incoming Logistics (IN)", "تقرير الوارد (إضافات المخزن)"), t("Outgoing Transactions (OUT)", "تقرير الصادر (حركات الصرف)")])
-st.divider()
-if selected_project == t("All Projects", "كل المشاريع"):
-project_filter = ""
-params = ()
-else:
-simple_name = selected_project.split(' ')[0].strip()
-project_filter = "AND project LIKE %s"
-params = (f"%{simple_name}%",)
-if report_type == t("Incoming Logistics (IN)", "تقرير الوارد (إضافات المخزن)"):
-st.subheader(f"📥 {report_type} - {selected_project}")
-query = f"SELECT date as 'التاريخ', doc_no as 'رقم المستند', code as 'الكود', item as 'المادة', qty as 'الكمية', price as 'السعر', project as 'المشروع', supplier as 'المورد' FROM transactions WHERE type='IN' {project_filter} ORDER BY date DESC"
-df_in = pd.read_sql(query, engine, params=params)
-if not df_in.empty:
-st.dataframe(df_in, use_container_width=True)
-buf = io.BytesIO()
-with pd.ExcelWriter(buf, engine='xlsxwriter') as writer:
-df_in.to_excel(writer, sheet_name='Incoming_Report', index=False)
-st.download_button(label="📥 تصدير تقرير الوارد الحالي إلى Excel", data=buf.getvalue(), file_name=f"Incoming_Report_{selected_project}.xlsx", mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", use_container_width=True)
-else:
-st.info(t("No incoming records found", "لا توجد سجلات وارد لهذا المشروع"))
-else:
-st.subheader(f"📤 {report_type} - {selected_project}")
-query = f"SELECT date as 'التاريخ', doc_no as 'رقم المستند', code as 'الكود', item as 'المادة', qty as 'الكمية', price as 'السعر', person as 'اسم المستلم', project as 'المشروع', (qty * price) as 'total' FROM transactions WHERE type='OUT' {project_filter} ORDER BY date DESC"
-df_out = pd.read_sql(query, engine, params=params)
-if not df_out.empty:
-st.dataframe(df_out.rename(columns={'total': 'الإجمالي'}), use_container_width=True)
-buf = io.BytesIO()
-with pd.ExcelWriter(buf, engine='xlsxwriter') as writer:
-df_out.to_excel(writer, sheet_name='Outgoing_Report', index=False)
-st.download_button(label="📥 تصدير تقرير الصادر الحالي إلى Excel", data=buf.getvalue(), file_name=f"Outgoing_Report_{selected_project}.xlsx", mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", use_container_width=True)
-else:
-st.info(t("No outgoing records found", "لا توجد سجلات صرف لهذا المشروع"))
-# ======================================
-# 5️⃣ استيراد / تصدير Excel (سريع دفعة واحدة)
-# ======================================
-elif menu_key == "import_export":
-st.header(t("📥 Import & Export Data", "📥 استيراد وتصدير البيانات"))
-user_projects = get_user_projects(st.session_state['username'])
-if "Main Warehouse" not in user_projects:
-user_projects.insert(0, "Main Warehouse")
-target_project = st.selectbox(t("Select Target Project", "اختر المشروع المستهدف"), user_projects)
-tab1, tab2 = st.tabs([t("Import (Excel)", "استيراد (إكسل)"), t("Export (Excel)", "تصدير (إكسل)")])
-with tab1:
-st.subheader(t("Import to Project", "استيراد بيانات للمشروع"))
-if st.session_state.get("import_success_msg"):
-st.success(st.session_state.pop("import_success_msg"))
-up_file = st.file_uploader(t("Upload Excel File", "رفع ملف إكسل للمخزن"), type=["xlsx"])
-if up_file:
-df_upload = pd.read_excel(up_file)
-for col in ['qty', 'price', 'main_q', 'main_qty']:
-if col in df_upload.columns:
-df_upload[col] = df_upload[col].astype(str).str.extract(r'(\d+.?\d*)')
-df_upload[col] = pd.to_numeric(df_upload[col], errors='coerce').fillna(0)
-df_upload = df_upload.fillna("")
-df_upload['project'] = target_project
-if 'supplier' not in df_upload.columns:
-df_upload['supplier'] = ""
-total_rows = len(df_upload)
-st.info(f"📊 تم اكتشاف {total_rows} بند لمشروع: {target_project}")
-st.dataframe(df_upload.head(5))
-if st.session_state.get("import_pdf"):
-st.download_button(label="📥 تحميل سند الاستلام PDF", data=st.session_state["import_pdf"], file_name="Import_Receipt.pdf", mime="application/pdf", use_container_width=True)
-col_btn1, col_btn2 = st.columns(2)
-with col_btn1:
-btn_confirm = st.button(t(f"Confirm Import {total_rows} Items", f"تأكيد استيراد {total_rows} بند"), use_container_width=True)
-with col_btn2:
-btn_delete_last = st.button(t("Delete Last Import", "🗑️ حذف آخر عملية استيراد"), use_container_width=True, type="secondary")
-if btn_confirm:
-try:
-doc_no = random.randint(100000, 999999)
-imported_items, trans_rows, to_insert, to_update = [], [], [], []
-conn = get_db_connection()
-cursor = conn.cursor()
-cursor.execute("SELECT code, id FROM inventory WHERE project=%s OR project_name=%s", (target_project, target_project))
-existing_map = {str(r[0]).strip(): r[1] for r in cursor.fetchall()}
-for _, row in df_upload.iterrows():
-code_val = str(row['code']).strip()
-if not code_val or code_val == 'nan':
-continue
-item_val = str(row['item']).strip()
-qty_val = float(row['qty'])
-unit_val = str(row['unit']).strip()
-price_val = float(row['price'])
-supplier_val = str(row.get('supplier', '')).strip()
-imported_items.append({"code": code_val, "item": item_val, "qty": qty_val, "unit": unit_val, "project": target_project})
-if code_val in existing_map:
-to_update.append((qty_val, existing_map[code_val]))
-else:
-to_insert.append((code_val, item_val, qty_val, unit_val, price_val, supplier_val, target_project, target_project))
-trans_rows.append((doc_no, code_val, item_val, qty_val, price_val, target_project, supplier_val))
-if to_update:
-cursor.executemany("UPDATE inventory SET qty = qty + %s WHERE id=%s", to_update)
-if to_insert:
-cursor.executemany("INSERT INTO inventory (code, item, qty, unit, price, supplier, project, project_name) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)", to_insert)
-if trans_rows:
-cursor.executemany("INSERT INTO transactions (date, doc_no, code, item, qty, price, project, supplier, type) VALUES (NOW(), %s, %s, %s, %s, %s, %s, %s, 'IN')", trans_rows)
-st.session_state["last_doc_no"] = doc_no
-conn.commit()
-cursor.close()
-conn.close()
-st.cache_data.clear()
-pdf_buffer = generate_issue_pdf_web("المستودع", target_project, doc_no, "سند استلام مواد", imported_items)
-if pdf_buffer:
-st.session_state["import_pdf"] = pdf_buffer.getvalue()
-st.session_state["import_success_msg"] = f"✅ تم استيراد {len(imported_items)} بند بنجاح بمستند رقم ({doc_no}) وتحديث المخزن!"
-st.rerun()
-except Exception as e:
-st.error(f"❌ خطأ أثناء الاستيراد: {e}")
-if btn_delete_last:
-last_doc = st.session_state.get("last_doc_no")
-if not last_doc:
-st.warning("لا توجد عملية استيراد حديثة مسجلة في هذه الجلسة لحذفها.")
-else:
-try:
-conn = get_db_connection()
-cursor = conn.cursor()
-cursor.execute("SELECT code, qty, project FROM transactions WHERE doc_no=%s AND type='IN'", (last_doc,))
-for code_val, qty_val, proj_val in cursor.fetchall():
-cursor.execute("UPDATE inventory SET qty = GREATEST(0, qty - %s) WHERE code=%s AND (project=%s OR project_name=%s)", (qty_val, code_val, proj_val, proj_val))
-cursor.execute("DELETE FROM transactions WHERE doc_no=%s", (last_doc,))
-conn.commit()
-conn.close()
-st.cache_data.clear()
-st.session_state["last_doc_no"] = None
-st.session_state.pop("import_pdf", None)
-st.success(f"🗑️ تم حذف مستند الاستيراد رقم {last_doc} بنجاح!")
-st.rerun()
-except Exception as e:
-st.error(f"خطأ أثناء حذف البيانات: {e}")
-with tab2:
-st.subheader(t("Export Project Data", "تصدير بيانات المشروع"))
-df_exp = load_inventory_cached()
-df_exp = df_exp[(df_exp['project'] == target_project) | (df_exp['project_name'] == target_project)]
-if not df_exp.empty:
-buf_exp = io.BytesIO()
-with pd.ExcelWriter(buf_exp, engine='xlsxwriter') as writer:
-df_exp.to_excel(writer, index=False, sheet_name='Inventory')
-st.download_button(label=t(f"📥 Download {target_project} Excel", f"📥 تحميل ملف إكسل لـ {target_project}"), data=buf_exp.getvalue(), file_name=f"{target_project}_Inventory.xlsx", mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", use_container_width=True)
-else:
-st.info("لا توجد بيانات في هذا المشروع للتصدير.")
-# ======================================
-# 6️⃣ جرد المخزون
-# ======================================
-elif menu_key == "stock_audit":
-st.header(t("🏢 ERP Stock Audit System", "🏢 نظام جرد احترافي"))
-search_audit = st.text_input(t("Search by Code or Name", "ابحث بالكود أو الاسم"))
-if search_audit:
-df_all = load_inventory_cached()
-df_items = df_all[df_all['code'].astype(str).str.contains(search_audit, case=False, na=False) | df_all['item'].astype(str).str.contains(search_audit, case=False, na=False)].copy()
-if not df_items.empty:
-df_items["display_text"] = df_items["code"].astype(str) + (" " * 8) + df_items["item"]
-selected_display = st.selectbox(t("Select Item", "اختر الصنف"), df_items["display_text"])
-selected_row = df_items[df_items["display_text"] == selected_display].iloc[0]
-selected_code = selected_row["code"]
-system_qty = float(selected_row["qty"])
-item_name = selected_row["item"]
-st.divider()
-col1, col2 = st.columns(2)
-with col1:
-st.info(f"الكمية المسجلة: {system_qty}")
-with col2:
-real_qty = st.number_input(t("Real Quantity", "الكمية الفعلية"), min_value=0.0, value=system_qty)
-difference = real_qty - system_qty
-if difference > 0:
-st.success(f"Increase: +{difference}")
-elif difference < 0:
-st.error(f"Decrease: {difference}")
-else:
-st.warning(t("No difference", "لا يوجد فرق"))
-reason = st.selectbox(t("Audit Reason", "سبب الجرد"), ["Damage", "Loss", "Entry Error", "Adjustment", "Other"])
-employee = st.text_input(t("Employee Name", "اسم الموظف"))
-if st.button(t("Apply ERP Audit", "تنفيذ الجرد الاحترافي")):
-if difference != 0 and employee:
-audit_no = generate_audit_number()
-try:
-with engine.begin() as conn:
-conn.execute(text("UPDATE inventory SET qty=:qty WHERE code=:code"), {"qty": real_qty, "code": selected_code})
-conn.execute(text("""
-INSERT INTO stock_audit_log (audit_no, code, item, system_qty, real_qty, difference, reason, employee)
-VALUES (:audit_no, :code, :item, :system_qty, :real_qty, :difference, :reason, :employee)
-"""), {"audit_no": audit_no, "code": selected_code, "item": item_name, "system_qty": system_qty, "real_qty": real_qty, "difference": difference, "reason": reason, "employee": employee})
-movement_type = "AUDIT-IN" if difference > 0 else "AUDIT-OUT"
-conn.execute(text("""
-INSERT INTO transactions (date, doc_no, type, code, item, qty, price)
-VALUES (NOW(), :doc_no, :type, :code, :item, :qty, :price)
-"""), {"doc_no": audit_no, "type": movement_type, "code": selected_code, "item": item_name, "qty": abs(difference), "price": float(selected_row["price"])})
-st.cache_data.clear()
-st.success(f"Audit Completed ✔️ ({audit_no})")
-st.rerun()
-except Exception as e:
-st.error(f"Error: {e}")
-else:
-st.warning("يرجى إدخال اسم الموظف والتأكد من تغيير الكمية")
-# ======================================
-# 7️⃣ سندات الموردين
-# ======================================
-elif menu_key == "supplier_receipts":
-st.header(t("📂 Supplier Receipts", "📂 سندات الموردين"))
-projects, vendors = [], []
-try:
-conn = get_db_connection()
-with conn.cursor(dictionary=True) as cursor:
-cursor.execute("SELECT DISTINCT id, project_name FROM project_permissions ORDER BY project_name ASC")
-projects = cursor.fetchall()
-cursor.execute("SELECT vendor_name FROM vendors ORDER BY vendor_name ASC")
-vendors = cursor.fetchall()
-except Exception as e:
-st.error(f"DB Error: {e}")
-finally:
-if conn:
-conn.close()
-project_id_map = {p["project_name"]: p["id"] for p in projects}
-project_names = sorted(list(set([p["project_name"] for p in projects])))
-vendor_names = [v["vendor_name"] for v in vendors]
-st.subheader(t("📝 Register New Receipt", "📝 تسجيل سند جديد"))
-selected_date = st.date_input(t("Date", "التاريخ"), format="YYYY-MM-DD")
-vendor_input = st.selectbox(t("Select or Type Vendor Name", "اختر المورد أو اكتب اسماً جديداً"), options=[""] + vendor_names + ["➕ إضافة مورد جديد..."])
-selected_vendor = st.text_input(t("Type New Vendor Name", "اكتب اسم المورد الجديد هنا:")).strip() if vendor_input == "➕ إضافة مورد جديد..." else vendor_input
-project_name_input = st.selectbox(t("Select Project Code", "اختر رمز المشروع"), options=[""] + project_names)
-uploaded_files = st.file_uploader(t("Upload PDF Files", "رفع ملفات PDF"), type=["pdf"], accept_multiple_files=True)
-if st.button(t("Save and Process", "حفظ ومعالجة البيانات")):
-if not selected_vendor or not project_name_input or not uploaded_files:
-st.error(t("Please fill in all fields and upload files.", "الرجاء تعبئة جميع الحقول ورفع الملفات."))
-else:
-project_id = project_id_map.get(project_name_input)
-project_dir = os.path.join("project_uploads", project_name_input)
-os.makedirs(project_dir, exist_ok=True)
-conn = get_db_connection()
-cursor = conn.cursor()
-date_str = selected_date.strftime("%Y-%m-%d")
-if selected_vendor not in vendor_names:
-cursor.execute("INSERT IGNORE INTO vendors (vendor_name) VALUES (%s)", (selected_vendor,))
-for up_f in uploaded_files:
-if up_f.name.lower().endswith(".pdf"):
-clean_name = "".join([c for c in f"{selected_vendor} - {date_str} - {project_name_input}.pdf" if c.isalnum() or c in "._- "]).strip()
-dst_path = os.path.join(project_dir, clean_name)
-with open(dst_path, "wb") as f:
-f.write(up_f.getbuffer())
-cursor.execute("INSERT INTO supplier_documents (project_id, file_name, file_path, file_size, uploaded_by) VALUES (%s, %s, %s, %s, %s)",
-(project_id, clean_name, dst_path, up_f.size, current_user))
-st.success(f"✅ {clean_name}")
-conn.commit()
-cursor.close()
-conn.close()
-st.rerun()
-st.divider()
-st.subheader(t("📂 Browse & Download Receipts", "📂 تصفح وتحميل السندات"))
-search_project_select = st.selectbox(t("Select Project to View Files", "اختر المشروع لعرض ملفاته"), options=[""] + project_names, key="search_project_select")
-if search_project_select:
-project_dir = os.path.join("project_uploads", search_project_select)
-files_list = [f for f in os.listdir(project_dir) if f.lower().endswith(".pdf")] if os.path.exists(project_dir) else []
-search_pdf = st.text_input(t("Search by Vendor, Date, or File Name", "بحث باسم المورد، التاريخ، أو اسم الملف"))
-filtered_files = [f for f in files_list if search_pdf.lower() in f.lower()] if search_pdf else files_list
-for fname in filtered_files:
-fpath = os.path.join(project_dir, fname)
-safe_key = fname.replace(".", "").replace(" ", "").replace("-", "")
-with st.expander(f"📄 {fname}", expanded=False):
-with open(fpath, "rb") as f:
-pdf_data = f.read()st.download_button(t("📥 Download", "📥 تحميل"), pdf_data, file_name=fname, key=f"btn_dl{safe_key}", mime="application/pdf")
-b64_doc = base64.b64encode(pdf_data).decode('utf-8')
-st.markdown(f'', unsafe_allow_html=True)
-# ======================================
-# 8️⃣ إدارة العهد
-# ======================================
-elif menu_key == "equipment_custody":
-if "custody_cart" not in st.session_state:
-st.session_state["custody_cart"] = []
-if "pdf_blob" not in st.session_state:
-st.session_state["pdf_blob"] = None
-def get_known_recipients():
-try:
-conn = get_db_connection()
-cursor = conn.cursor(dictionary=True)
-cursor.execute("SELECT recipient, national_id, project FROM equipment_custody GROUP BY recipient, national_id, project")
-data = cursor.fetchall()
-conn.close()
-return data
-except:
-return []
-st.header(t("📋 Equipment Custody Management", "📋 إدارة العهدة"))
-known_users = get_known_recipients()
-search_options = {f"{u['recipient']} | {u['national_id']}": u for u in known_users}
-tab_add, tab_search, tab_report, tab_alerts = st.tabs([t("➕ New Entry", "➕ حركة جديدة"), t("🔍 Manage", "🔍 إدارة المراجعة"), t("📊 Report", "📊 جرد صافي العهدة"), t("⚠️ Alerts", "⚠️ تنبيهات التأخير")])
-with tab_add:
-if st.button(t("🆕 New Receipt", "🆕 سند جديد / تصفير"), use_container_width=True, key="reset_custody"):
-st.session_state["custody_cart"] = []
-st.session_state["pdf_blob"] = None
-st.rerun()
-if st.session_state.get("pdf_blob"):
-st.download_button(label="📥 تحميل السند PDF", data=st.session_state["pdf_blob"], file_name="Receipt.pdf", mime="application/pdf", use_container_width=True, type="primary")
-st.divider()
-m_type = st.selectbox(t("Type", "نوع الحركة"), ["OUT", "IN"], format_func=lambda x: "إعطاء عهدة (OUT)" if x == "OUT" else "إرجاع عهدة (IN)")
-selected_option = st.selectbox(t("Search Name/ID", "ابحث عن مستلم (اسم/هوية)"), options=[""] + list(search_options.keys()))
-new_name = st.text_input(t("Or New Name", "أو اسم مستلم جديد"))
-if new_name:
-final_recipient, default_id, default_pj = new_name, "", ""
-elif selected_option:
-u_d = search_options[selected_option]
-final_recipient, default_id, default_pj = u_d['recipient'], u_d['national_id'], u_d['project']
-else:
-final_recipient, default_id, default_pj = "", "", ""
-c_id, c_pj, c_it = st.columns(3)
-with c_id:
-cust_id = st.text_input(t("ID No", "رقم الهوية"), value=default_id, key="c_id_input")
-with c_pj:
-cust_project = st.text_input(t("Project", "المشروع"), value=default_pj, key="c_pj_input")
-with c_it:
-cust_item = st.text_input(t("Item", "المعدة / الجهاز"), key="c_item_input")
-c_qty, c_date = st.columns(2)
-with c_qty:
-cust_qty = st.number_input(t("Qty", "الكمية"), min_value=1.0, value=1.0)
-with c_date:
-cust_date = st.date_input(t("Date", "التاريخ"))
-if st.button(t("➕ Add to List", "➕ إضافة للقائمة"), use_container_width=True):
-if final_recipient and cust_item and cust_id:
-st.session_state["custody_cart"].append({"item": cust_item, "qty": cust_qty, "date": str(cust_date), "proj": cust_project, "recipient": final_recipient, "id": cust_id, "type": m_type})
-st.success(t("Added to list", "تمت الإضافة للقائمة"))
-st.rerun()
-else:
-st.error(t("Please fill Name, ID and Item", "يرجى إكمال الاسم والهوية والصنف"))
-if st.session_state["custody_cart"]:
-st.divider()
-st.subheader(t("Items in Receipt", "الأصناف في السند الحالي"))
-st.table(pd.DataFrame(st.session_state["custody_cart"]))
-if st.button(t("✅ Final Save & Generate", "✅ حفظ نهائي واستخراج السند"), type="primary", use_container_width=True):
-try:
-conn = get_db_connection()
-cursor = conn.cursor()
-current_year = datetime.now().year
-last_val = get_setting("last_cust_no") or "0"
-new_no = int(last_val) + 1
-is_return = any(row['type'] == 'IN' for row in st.session_state["custody_cart"])
-doc_no = f"RET-{current_year}-{new_no:04d}" if is_return else f"{current_year}-{new_no:04d}"
-doc_title = t("Return Note", "سند مرتجع عهدة") if is_return else t("Custody Note", "سند استلام عهدة")
-for row in st.session_state["custody_cart"]:
-cursor.execute("""
-INSERT INTO equipment_custody (recipient, national_id, project, item, qty, move_type, custody_date, doc_no)
-VALUES (%s,%s,%s,%s,%s,%s,%s,%s)
-""", (row['recipient'], row['id'], row['proj'], row['item'], row['qty'], row['type'], row['date'], doc_no))
-conn.commit()
-set_setting("last_cust_no", str(new_no))
-pdf_buf = generate_custody_pdf_web(final_recipient, cust_id, cust_project, doc_no, doc_title, st.session_state["custody_cart"])
-if pdf_buf:
-st.session_state["pdf_blob"] = pdf_buf.getvalue()
-st.session_state["custody_cart"] = []
-conn.close()
-st.rerun()
-except Exception as e:
-st.error(f"Error during save: {e}")
-with tab_search:
-st.subheader(t("🔍 Manage & Review", "🔍 مراجعة الحركات"))
-confirm_delete = st.checkbox("أوافق على حذف جميع سجلات العهدة الحالية نهائياً لتصفير النظام")
-if st.button("🗑️ حذف السجلات وتصفير العهدة بالكامل", type="primary", use_container_width=True, disabled=not confirm_delete):
-try:
-conn = get_db_connection()
-cursor = conn.cursor()
-cursor.execute("DELETE FROM equipment_custody")
-set_setting("last_cust_no", "0")
-conn.commit()
-conn.close()
-st.success("✅ تم حذف جميع السجلات وتصفير العهدة بنجاح!")
-st.rerun()
-except Exception as e:
-st.error(f"❌ حدث خطأ أثناء محاولة مسح البيانات: {e}")
-search_query = st.text_input(t("Search...", "ابحث باسم المستلم، الهوية، أو المعدة"), key="search_cust_review")
-try:
-conn = get_db_connection()
-cursor = conn.cursor(dictionary=True)
-cursor.execute("""
-SELECT *, CASE WHEN move_type = 'OUT' THEN '📥 إعطاء' ELSE '📤 إرجاع' END as status_display
-FROM equipment_custody
-WHERE recipient LIKE %s OR national_id LIKE %s OR item LIKE %s
-ORDER BY custody_date DESC
-""", (f"%{search_query}%", f"%{search_query}%", f"%{search_query}%"))
-rows = cursor.fetchall()
-conn.close()
-if rows:
-df_search = pd.DataFrame(rows)
-output = io.BytesIO()
-with pd.ExcelWriter(output, engine='xlsxwriter') as writer:
-df_search.to_excel(writer, index=False, sheet_name='Custody_Report')
-st.download_button(label=t("📥 Export to Excel", "📥 تصدير إلى إكسل"), data=output.getvalue(), file_name=f"Custody_Search_{datetime.now().strftime('%Y%m%d')}.xlsx", mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", use_container_width=True)
-for row in rows:
-with st.expander(f"{row['status_display']} | {row['custody_date']} | {row['recipient']} -> {row['item']}"):
-c1, c2, c3 = st.columns(3)
-with c1:
-st.write(f"رقم السند: {row['doc_no']}")
-st.write(f"رقم الهوية: {row['national_id']}")
-with c2:
-st.write(f"المعدة: {row['item']}")
-st.write(f"الكمية: {row['qty']}")
-with c3:
-st.write(f"المشروع: {row['project']}")
-st.write(f"النوع: {row['move_type']}")
-else:
-st.info(t("No records found", "لا توجد سجلات تطابق بحثك"))
-except Exception as e:
-st.error(f"Search Error: {e}")
-with tab_report:
-st.subheader(t("📊 Net Custody Report", "📊 تقرير صافي العهدة الحالية"))
-try:
-conn = get_db_connection()
-query = """
-SELECT recipient AS 'المستلم', national_id AS 'رقم الهوية', item AS 'المعدة/الجهاز', project AS 'المشروع',
-SUM(CASE WHEN move_type = 'OUT' THEN qty ELSE 0 END) - SUM(CASE WHEN move_type = 'IN' THEN qty ELSE 0 END) AS 'الرصيد الحالي'
-FROM equipment_custody GROUP BY recipient, national_id, item, project HAVING الرصيد الحالي > 0
-"""
-df_report = pd.read_sql(query, conn)
-conn.close()
-if not df_report.empty:
-output = io.BytesIO()
-with pd.ExcelWriter(output, engine='xlsxwriter') as writer:
-df_report.to_excel(writer, index=False, sheet_name='Net_Custody')
-st.download_button(label=t("📥 Export Net Custody to Excel", "📥 تصدير جرد العهدة إلى إكسل"), data=output.getvalue(), file_name=f"Net_Custody_Report_{datetime.now().strftime('%Y%m%d')}.xlsx", mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", use_container_width=True)
-st.dataframe(df_report, use_container_width=True)
-else:
-st.warning("لا توجد عهد نشطة حالياً.")
-except Exception as e:
-st.error(f"Report Error: {e}")
-with tab_alerts:
-st.subheader(t("⚠️ Late Returns", "⚠️ عهد متأخرة (>30 يوم)"))
-try:
-conn = get_db_connection()
-cursor = conn.cursor(dictionary=True)
-cursor.execute("""
-SELECT recipient AS 'المستلم', item AS 'المعدة', custody_date AS 'تاريخ الاستلام', DATEDIFF(CURDATE(), custody_date) AS 'أيام التأخير'
-FROM equipment_custody
-WHERE move_type = 'OUT' AND (recipient, item) NOT IN (SELECT recipient, item FROM equipment_custody WHERE move_type = 'IN')
-AND DATEDIFF(CURDATE(), custody_date) > 30
-""")
-late_rows = cursor.fetchall()
-conn.close()
-if late_rows:
-st.table(pd.DataFrame(late_rows))
-else:
-st.success(t("No late items found.", "لا يوجد متأخرات حالياً."))
-except Exception as e:
-st.error(f"Alerts Error: {e}")
-# ======================================
-# 9️⃣ الإعدادات والمستخدمين
-# ======================================
-elif menu_key == "settings":
-if st.session_state['user_role'] == 'admin':
-t1, t2, t3 = st.tabs([t("Settings", "الإعدادات"), t("Users", "المستخدمين"), t("Backup", "النسخ")])
-with t1:
-with st.form("set_f"):
-c_n = st.text_input(t("Company", "الشركة"), get_setting("company"))
-addr = st.text_input(t("Address", "العنوان"), get_setting("addr1"))
-logo = st.file_uploader(t("Logo", "الشعار"), type=["jpg", "png"])
-watermark = st.file_uploader(t("Watermark Logo", "الشعار المائي"), type=["jpg", "png"])
-if st.form_submit_button(t("Save", "حفظ")):
-set_setting("company", c_n)
-set_setting("addr1", addr)
-if logo:
-with open("logo.png", "wb") as f:
-f.write(logo.getbuffer())
-set_setting("logo", "logo.png")
-if watermark:
-with open("watermark.png", "wb") as f:
-f.write(watermark.getbuffer())
-set_setting("watermark", "watermark.png")
-st.success("✅ تم حفظ الإعدادات والشعارات السحابية بنجاح!")
-st.rerun()
-st.divider()
-st.subheader("➕ إضافة مشروع جديد")
-new_project_name = st.text_input("اسم المشروع الجديد")
-if st.button("➕ إنشاء المشروع"):
-if new_project_name.strip():
-if add_project(new_project_name.strip()):
-st.success("✅ تم إنشاء المشروع بنجاح")
-st.rerun()
-else:
-st.error("❌ فشل إنشاء المشروع")
-else:
-st.warning("أدخل اسم المشروع")
-with t2:
-add_user_web_ui()
-st.divider()
-st.subheader(t("Manage Users & Full Permissions", "إدارة المستخدمين والصلاحيات الشاملة"))
-all_users = get_all_users_list()
-if all_users:
-target_user = st.selectbox(t("Select User", "اختر المستخدم للتعديل"), all_users)
-current_user_menus = get_user_menu_perms(target_user)
-current_user_projs = get_user_projects(target_user)
-with st.form("master_user_edit_form"):
-col1, col2 = st.columns(2)
-with col1:
-new_name = st.text_input(t("Username", "اسم المستخدم"), value=target_user)
-with col2:
-new_pass = st.text_input(t("New Password", "كلمة مرور جديدة"), type="password")
-valid_defaults = [m for m in current_user_menus if m in all_menu_map]
-selected_menus = st.multiselect(t("Allowed Menus", "القوائم المسموحة"), options=list(all_menu_map.keys()), default=valid_defaults, format_func=lambda x: all_menu_map[x])
-selected_projs = st.multiselect(t("Allowed Projects", "المشاريع المسموحة"), options=get_system_projects(), default=current_user_projs)
-new_proj_manual = st.text_input(t("Add Project Manually", "إضافة اسم مشروع جديد يدوياً"))
-if st.form_submit_button(t("Save All Permissions", "حفظ كافة التغييرات")):
-try:
-conn = get_db_connection()
-c = conn.cursor()
-if new_pass:
-hashed_pw = bcrypt.hashpw(new_pass.encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
-c.execute("UPDATE users SET password = %s WHERE username = %s", (hashed_pw, target_user))
-if new_name != target_user:
-c.execute("SELECT username FROM users WHERE username = %s", (new_name,))
-if c.fetchone():
-st.error("اسم المستخدم محجوز مسبقاً")
-st.stop()
-c.execute("UPDATE users SET username = %s WHERE username = %s", (new_name, target_user))
-c.execute("UPDATE project_permissions SET username = %s WHERE username = %s", (new_name, target_user))
-c.execute("UPDATE user_menu_permissions SET username = %s WHERE username = %s", (new_name, target_user))
-c.execute("DELETE FROM user_menu_permissions WHERE username = %s", (new_name,))
-for m in selected_menus:
-c.execute("INSERT INTO user_menu_permissions (username, menu_name) VALUES (%s, %s)", (new_name, m))
-c.execute("DELETE FROM project_permissions WHERE username = %s", (new_name,))
-final_projs = set(selected_projs)
-if new_proj_manual.strip():
-final_projs.add(new_proj_manual.strip())
-for p in final_projs:
-c.execute("INSERT INTO project_permissions (username, project_name) VALUES (%s, %s)", (new_name, p))
-conn.commit()
-st.cache_data.clear()
-st.success("✅ تم تحديث الصلاحيات بنجاح!")
-st.rerun()
-except Exception as e:
-st.error(f"Error: {str(e)}")
-finally:
-conn.close()
-with t3:
-backup_database_web()
-st.divider()
-st.subheader(t("⚠️ Admin Actions", "⚠️ إجراءات المسؤول"))
-if st.button(t("🗑 Delete All Inventory", "🗑 حذف كل المخزون")):
-st.session_state["confirm_delete_inventory"] = True
-if st.session_state.get("confirm_delete_inventory"):
-st.warning(t("⚠️ This will delete ALL inventory permanently!", "⚠️ سيتم حذف كل المخزون نهائيًا!"))
-if st.button(t("✅ Confirm Delete Inventory", "✅ تأكيد حذف المخزون")):
-conn = get_db_connection()
-c = conn.cursor()
-c.execute("TRUNCATE TABLE inventory")
-c.execute("TRUNCATE TABLE inventory_logs")
-conn.commit()
-c.close()
-conn.close()
-st.cache_data.clear()
-st.session_state["confirm_delete_inventory"] = False
-st.rerun()
-if st.button(t("🗑 Delete All Transactions", "🗑 حذف كل الفواتير")):
-st.session_state["confirm_delete_transactions"] = True
-if st.session_state.get("confirm_delete_transactions"):
-st.warning(t("⚠️ This will delete ALL invoices permanently!", "⚠️ سيتم حذف كل الفواتير نهائيًا!"))
-if st.button(t("✅ Confirm Delete Transactions", "✅ تأكيد حذف الفواتير")):
-conn = get_db_connection()
-c = conn.cursor()
-c.execute("TRUNCATE TABLE transactions")
-conn.commit()
-c.close()
-conn.close()
-st.cache_data.clear()
-st.session_state["confirm_delete_transactions"] = False
-st.rerun()
+    st.markdown(f"""
+        <div style="display: flex; justify-content: space-between; align-items: center; background: white; padding: 10px 20px; border-radius: 10px; margin-bottom: 25px; box-shadow: 0 2px 5px rgba(0,0,0,0.05);">
+            <h4 style="margin:0;">🏢 {t('Management Dashboard', 'لوحة الإدارة')}</h4>
+            <p style="margin:0;">👤 {st.session_state['username']} | <span style="color: green;">● Online</span></p>
+        </div>
+    """, unsafe_allow_html=True)
 
-إخفاء شريط المطورين في Streamlit
+    m1, m2, m3 = st.columns(3)
+    if st.session_state.get('user_role') == 'admin':
+        m1.metric(t("Stock Value", "قيمة المخزون"), f"{stock_value:,.2f} SAR")
+    else:
+        m1.metric(t("Inventory", "المخزون"), f"{stock_units:,.0f} Units")
+    m2.metric(t("Total Units", "إجمالي الوحدات"), f"{stock_units:,.0f}")
+    m3.metric(t("Active Users", "المستخدمين"), user_count, "Live")
 
+    current_lang = st.session_state.get("lang", "ar")
+    if st.sidebar.button(f"🌐 Change Language ({'AR' if current_lang == 'en' else 'EN'})"):
+        new_lang = "ar" if current_lang == "en" else "en"
+        set_setting("lang", new_lang)
+        st.session_state["lang"] = new_lang
+        st.rerun()
+
+    all_menu_map = {
+        "inventory": t("📦 Inventory", "📦 المخزن"),
+        "issue_invoice": t("🧾 Issue Invoice", "🧾 صرف فاتورة"),
+        "invoice_mgmt": t("📄 Invoice Management", "📄 إدارة الفواتير"),
+        "reports": t("📊 Reports", "📊 التقارير"),
+        "import_export": t("📁 Import/Export Excel", "📁 استيراد/تصدير"),
+        "stock_audit": t("📋 Stock Audit", "📋 جرد المخزون"),
+        "supplier_receipts": t("📂 Supplier Receipts", "📂 سندات الموردين"),
+        "equipment_custody": t("📂 Equipment Custody", "📂 العهد"),
+        "settings": t("⚙️ Settings & Users", "⚙️ الإعدادات")
+    }
+
+    current_user = st.session_state.get('username')
+    user_role = st.session_state.get('user_role')
+    user_allowed_keys = list(all_menu_map.keys()) if user_role == 'admin' else get_user_menu_perms(current_user)
+
+    menu_options = [{"key": key, "label": all_menu_map[key]} for key in user_allowed_keys if key in all_menu_map]
+    if menu_options:
+        menu_labels = [opt["label"] for opt in menu_options]
+        menu_choice = st.sidebar.radio(t("Go to:", "انتقل إلى:"), menu_labels)
+        menu_key = next(opt["key"] for opt in menu_options if opt["label"] == menu_choice)
+    else:
+        st.sidebar.warning(t("No Permissions Assigned", "لم يتم تعيين صلاحيات وصول لك"))
+        menu_key = None
+
+    # ======================================
+    # 1️⃣ إدارة المخزون
+    # ======================================
+    if menu_key == "inventory":
+        st.session_state['last_pdf'] = None
+        st.session_state['last_inv_no'] = None
+        st.header(t("📦 Inventory Management", "📦 إدارة المخزون"))
+
+        projects = get_projects_list()
+        selected_project = st.selectbox(t("Select Project", "اختر المشروع"), projects, key="inv_main_sel")
+
+        tabs = st.tabs([
+            t("View Inventory", "عرض المخزون"),
+            t("Add / Edit Item", "إضافة / تعديل صنف"),
+            t("Transfer Items", "نقل مواد"),
+            t("Project Summary", "جرد المشاريع")
+        ])
+
+        with tabs[0]:
+            view_option = st.radio(t("View Mode", "طريقة العرض"), [t("Full Inventory", "كامل المخزون"), t("By Project", "حسب المشروع")], horizontal=True, key="v_mode_secure")
+            df = load_inventory_cached().copy()
+            if view_option != t("Full Inventory", "كامل المخزون") and not df.empty:
+                df = df[(df['project_name'] == selected_project) | (df['project'] == selected_project)]
+            if 'main_qty' in df.columns:
+                df = df.drop(columns=['main_qty'])
+
+            search_q = st.text_input(t("Quick Search", "بحث سريع"), key="search_inv_main")
+            if search_q and not df.empty:
+                df = df[df['item'].astype(str).str.contains(search_q, case=False, na=False) | df['code'].astype(str).str.contains(search_q, case=False, na=False)]
+
+            if not df.empty:
+                st.dataframe(df, use_container_width=True)
+            else:
+                st.info(t("No items found", "لا توجد أصناف لهذا المشروع حالياً"))
+
+        with tabs[1]:
+            st.subheader(t("Add or Edit Items", "إضافة أو تعديل الأصناف"))
+            target_p = selected_project
+            if "receipt_cart" not in st.session_state:
+                st.session_state["receipt_cart"] = []
+            if "receipt_pdf" not in st.session_state:
+                st.session_state["receipt_pdf"] = None
+
+            code = st.text_input(t("Item Code", "كود الصنف"), key="input_code")
+            name = st.text_input(t("Item Name", "اسم الصنف"), key="input_name")
+            supplier = st.text_input(t("Supplier", "المورد"), key="input_supp")
+            col1, col2 = st.columns(2)
+            with col1:
+                qty = st.number_input(t("Quantity", "الكمية"), min_value=0.0, step=1.0, key="input_qty")
+            with col2:
+                price = st.number_input(t("Price", "السعر"), min_value=0.0, step=1.0, key="input_price")
+            unit = st.text_input(t("Unit", "الوحدة"), key="input_unit")
+
+            if st.button(t("➕ Add To Receipt", "➕ إضافة لسند الاستلام"), use_container_width=True, key="btn_add_receipt"):
+                if not code or not name or qty <= 0:
+                    st.error(t("Code, Name and Quantity required", "يجب إدخال الكود والاسم والكمية"))
+                else:
+                    st.session_state["receipt_cart"].append({"code": code, "item": name, "qty": qty, "unit": unit, "price": price, "supplier": supplier, "project": target_p})
+                    st.success(t("Added to receipt", "تمت الإضافة إلى سند الاستلام"))
+                    st.rerun()
+
+            if st.session_state["receipt_cart"]:
+                st.markdown("### 📋 سند الاستلام")
+                st.dataframe(pd.DataFrame(st.session_state["receipt_cart"]), use_container_width=True)
+                col_r1, col_r2 = st.columns(2)
+                with col_r1:
+                    if st.button(t("🗑 Clear Receipt", "🗑 مسح السند"), use_container_width=True, key="btn_clear_receipt"):
+                        st.session_state["receipt_cart"] = []
+                        st.rerun()
+                with col_r2:
+                    if st.button(t("🖨 Save & Print Receipt", "🖨 حفظ وطباعة السند"), use_container_width=True, key="btn_save_receipt_main"):
+                        try:
+                            conn = get_db_connection()
+                            cursor = conn.cursor()
+                            doc_no = f"REC-{datetime.now().strftime('%Y%m%d%H%M%S')}"
+                            for row in st.session_state["receipt_cart"]:
+                                cursor.execute("SELECT id FROM inventory WHERE code=%s AND (project_name=%s OR project=%s)", (row["code"], target_p, target_p))
+                                if cursor.fetchone():
+                                    cursor.execute("UPDATE inventory SET qty = qty + %s, price = %s, supplier = %s WHERE code=%s AND (project_name=%s OR project=%s)",
+                                                   (row["qty"], row["price"], row["supplier"], row["code"], target_p, target_p))
+                                else:
+                                    cursor.execute("INSERT INTO inventory (code, item, qty, unit, price, supplier, project, project_name) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
+                                                   (row["code"], row["item"], row["qty"], row["unit"], row["price"], row["supplier"], target_p, target_p))
+                                cursor.execute("INSERT INTO transactions (date, doc_no, type, code, item, qty, price, project, user) VALUES (NOW(), %s, 'IN', %s, %s, %s, %s, %s, %s)",
+                                               (doc_no, row["code"], row["item"], row["qty"], row["price"], target_p, current_user))
+                            conn.commit()
+                            conn.close()
+                            st.cache_data.clear()
+                            pdf_buffer = generate_issue_pdf_web("المستودع", target_p, doc_no, "سند استلام مواد", st.session_state["receipt_cart"])
+                            if pdf_buffer:
+                                st.session_state["receipt_pdf"] = pdf_buffer.getvalue()
+                            st.session_state["receipt_cart"] = []
+                            st.success(t("Receipt saved successfully", "تم حفظ المواد وإنشاء سند الاستلام وتحديث التقارير!"))
+                            st.rerun()
+                        except Exception as e:
+                            st.error(f"Error: {e}")
+
+            if st.session_state.get("receipt_pdf"):
+                st.download_button("📥 تحميل سند الاستلام PDF", data=st.session_state["receipt_pdf"], file_name="Receipt_IN.pdf", mime="application/pdf", use_container_width=True, key="btn_download_receipt_pdf")
+
+            st.markdown("---")
+            col_add, col_delete = st.columns(2)
+            with col_add:
+                if st.button(t("💾 Save Item", "💾 حفظ الصنف"), use_container_width=True, key="btn_save_item"):
+                    if not code or not name:
+                        st.error(t("Code and Name required", "الكود والاسم مطلوبان"))
+                    else:
+                        conn = get_db_connection()
+                        cursor = conn.cursor()
+                        cursor.execute("SELECT id FROM inventory WHERE code=%s AND (project_name=%s OR project=%s)", (code, target_p, target_p))
+                        exists = cursor.fetchone()
+                        doc_no_manual = f"MAN-{datetime.now().strftime('%Y%m%d%H%M%S')}"
+                        if exists:
+                            cursor.execute("UPDATE inventory SET item=%s, supplier=%s, qty=qty+%s, price=%s, unit=%s, project=%s, project_name=%s WHERE code=%s AND (project_name=%s OR project=%s)",
+                                           (name, supplier, qty, price, unit, target_p, target_p, code, target_p, target_p))
+                        else:
+                            cursor.execute("INSERT INTO inventory (code, item, supplier, qty, price, unit, project, project_name) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
+                                           (code, name, supplier, qty, price, unit, target_p, target_p))
+                        cursor.execute("INSERT INTO transactions (date, doc_no, type, code, item, qty, price, project, user) VALUES (NOW(), %s, 'IN', %s, %s, %s, %s, %s, %s)",
+                                       (doc_no_manual, code, name, qty, price, target_p, current_user))
+                        conn.commit()
+                        conn.close()
+                        st.cache_data.clear()
+                        st.success(t("Saved successfully", "تم الحفظ بنجاح"))
+                        st.rerun()
+
+            with col_delete:
+                if current_user != "zizo":
+                    if st.button(t("🗑 Delete Item", "🗑 حذف الصنف"), use_container_width=True, key="btn_delete_main"):
+                        if not code:
+                            st.warning(t("Enter code first", "ادخل الكود أولاً"))
+                        else:
+                            conn = get_db_connection()
+                            cursor = conn.cursor()
+                            cursor.execute("DELETE FROM inventory WHERE code=%s AND (project_name=%s OR project=%s)", (code, selected_project, selected_project))
+                            conn.commit()
+                            conn.close()
+                            st.cache_data.clear()
+                            st.success(t("Item deleted", "تم حذف الصنف من المخزن"))
+                            st.rerun()
+        with tabs[2]:
+            if current_user != "zizo":
+                st.subheader(t("🔄 Transfer Between Projects", "🔄 نقل مواد بين المشاريع"))
+                col_from, col_to = st.columns(2)
+                with col_from:
+                    from_project = st.selectbox(t("From Project", "من مشروع"), [t("Full Inventory", "كامل المخزون")] + projects, key="t_from_sel")
+                with col_to:
+                    to_project = st.selectbox(t("To Project", "إلى مشروع"), projects, key="t_to_sel")
+
+                if from_project == to_project:
+                    st.warning(t("Cannot transfer to same project", "لا يمكن النقل لنفس المشروع"))
+                else:
+                    search_t = st.text_input(t("Search Item", "بحث عن صنف (اسم أو كود)"), key="s_trans_item")
+                    df_all = load_inventory_cached()
+                    df_pos = df_all[df_all['qty'] > 0]
+                    if from_project != t("Full Inventory", "كامل المخزون"):
+                        df_pos = df_pos[(df_pos['project'] == from_project) | (df_pos['project_name'] == from_project)]
+                    if search_t:
+                        df_pos = df_pos[df_pos['item'].astype(str).str.contains(search_t, case=False, na=False) | df_pos['code'].astype(str).str.contains(search_t, case=False, na=False)]
+
+                    if not df_pos.empty:
+                        item_d = {f"{r['item']} ({r['code']}) | Source: {r['project'] or r['project_name']}": r for _, r in df_pos.iterrows()}
+                        sel_label = st.selectbox(t("Select Item", "اختر الصنف"), list(item_d.keys()), key="t_sel")
+                        i_data = item_d[sel_label]
+                        actual_source = i_data['project'] if i_data['project'] else i_data['project_name']
+                        t_qty_input = st.number_input(t("Qty", "الكمية"), min_value=0.1, max_value=float(i_data['qty']), value=min(1.0, float(i_data['qty'])))
+
+                        if st.button(t("🚚 Transfer", "🚚 تنفيذ النقل"), use_container_width=True, type="primary"):
+                            conn = get_db_connection()
+                            cursor = conn.cursor()
+                            try:
+                                cursor.execute("UPDATE inventory SET qty = qty - %s WHERE code=%s AND (project=%s OR project_name=%s)", (t_qty_input, i_data['code'], actual_source, actual_source))
+                                cursor.execute("SELECT id FROM inventory WHERE code=%s AND (project=%s OR project_name=%s)", (i_data['code'], to_project, to_project))
+                                target_record = cursor.fetchone()
+                                if target_record:
+                                    cursor.execute("UPDATE inventory SET qty = qty + %s WHERE id=%s", (t_qty_input, target_record[0]))
+                                else:
+                                    cursor.execute("INSERT INTO inventory (code, item, qty, price, unit, supplier, project, project_name) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
+                                                   (i_data['code'], i_data['item'], t_qty_input, i_data['price'], i_data['unit'], i_data['supplier'], to_project, to_project))
+                                conn.commit()
+                                st.cache_data.clear()
+                                st.success(t(f"Successfully transferred {t_qty_input} to {to_project}", f"تم نقل {t_qty_input} بنجاح إلى {to_project}"))
+                                st.rerun()
+                            except Exception as e:
+                                conn.rollback()
+                                st.error(f"Error: {e}")
+                            finally:
+                                conn.close()
+                    else:
+                        st.info(t("No items matching your search", "لا توجد أصناف تطابق بحثك"))
+
+        with tabs[3]:
+            st.subheader(t("📊 Inventory Summary by Project", "📊 ملخص المخزون حسب المشروع"))
+            df_inv_all = load_inventory_cached()
+            if not df_inv_all.empty:
+                df_inv_all['project_label'] = df_inv_all['project_name'].fillna(df_inv_all['project'])
+                df_inv_all['val'] = df_inv_all['qty'] * df_inv_all['price']
+                df_summary = df_inv_all.groupby('project_label', as_index=False).agg(
+                    total_items=('id', 'count'),
+                    total_qty=('qty', 'sum'),
+                    total_value=('val', 'sum')
+                ).sort_values('total_value', ascending=False)
+                df_summary.columns = [t("Project Name", "اسم المشروع"), t("Items Count", "عدد الأصناف"), t("Total Qty", "إجمالي الكمية"), t("Inventory Value", "قيمة المخزون (ريال)")]
+                st.metric(t("Total Global Inventory Value", "إجمالي قيمة مخزون الشركة"), f"{df_summary[t('Inventory Value', 'قيمة المخزون (ريال)')].sum():,.2f} SR")
+                st.dataframe(df_summary, use_container_width=True, hide_index=True)
+                st.bar_chart(data=df_summary, x=t("Project Name", "اسم المشروع"), y=t("Inventory Value", "قيمة المخزون (ريال)"))
+            else:
+                st.info(t("No data available for summary.", "لا توجد بيانات متاحة للملخص."))
+    # ======================================
+    # 2️⃣ صرف فاتورة (سريع عبر الذاكرة المؤقتة)
+    # ======================================
+    elif menu_key == "issue_invoice":
+        if 'cart_items' not in st.session_state:
+            st.session_state['cart_items'] = []
+        st.header(t("🧾 Create Material Issue Invoice", "🧾 إنشاء فاتورة صرف مواد"))
+
+        col_inv1, col_inv2 = st.columns(2)
+        with col_inv1:
+            recipient = st.text_input(t("Recipient Name", "اسم المستلم"), key="inv_recipient")
+        with col_inv2:
+            project_name = st.selectbox(t("Project Name", "اسم المشروع"), get_projects_list(), key="inv_project_select")
+
+        search_q = st.text_input(t("Quick search...", "بحث سريع عن مادة بالكود أو الاسم..."), key="inv_quick_search")
+        if search_q:
+            df_inv = load_inventory_cached()
+            mask = df_inv['item'].astype(str).str.contains(search_q, case=False, na=False) | df_inv['code'].astype(str).str.contains(search_q, case=False, na=False)
+            search_results = df_inv[mask].to_dict('records')
+
+            if search_results:
+                for r in search_results:
+                    c_btn, c_qty, c_info = st.columns(3)
+                    item_proj = str(r.get('project_name') or r.get('project') or "").strip()
+                    unique_key = f"{r['code']}_{r['id']}"
+                    max_available = float(r.get('qty', 0))
+
+                    proj_sel_clean = project_name.lower().replace("-", " ").split() if project_name else []
+                    item_proj_clean = item_proj.lower().replace("-", " ")
+                    is_project_match = any(word in item_proj_clean for word in proj_sel_clean if len(word) > 2)
+                    is_main_warehouse = "main" in item_proj_clean or "رئيسي" in item_proj_clean
+                    is_allowed = is_project_match or is_main_warehouse
+                    is_disabled = (max_available <= 0) or (not is_allowed)
+
+                    with c_qty:
+                        q_val = st.number_input(t("Qty", "الكمية"), min_value=0.0, max_value=max(0.0, max_available), value=min(1.0, max(0.0, max_available)), disabled=is_disabled, key=f"q_{unique_key}")
+                    with c_btn:
+                        st.markdown('<div style="margin-top: 25px;"></div>', unsafe_allow_html=True)
+                        if st.button(t("➕ Add", "➕ إضافة"), key=f"add_{unique_key}", use_container_width=True, disabled=is_disabled):
+                            st.session_state['cart_items'].append({
+                                'code': r['code'], 'item': r['item'], 'project': item_proj,
+                                'qty': q_val, 'unit': r['unit'], 'price': r['price'], 'supplier': r['supplier']
+                            })
+                            st.rerun()
+                    with c_info:
+                        source_color = "green" if is_project_match else ("blue" if is_main_warehouse else "red")
+                        st.markdown(f"**{r['item']}** | {r['code']}  \n{t('Available Stock', 'المخزون المتاح')}: **{max_available} {r['unit']}** | :{source_color}[{item_proj}]")
+
+        st.markdown("---")
+        st.subheader(t("📊 Import via Excel", "📊 استيراد الفاتورة عبر إكسل"))
+        uploaded_file = st.file_uploader(t("Upload Excel file (.xlsx) with 'code' and 'qty'", "ارفع ملف إكسل (.xlsx) يحتوي على 'code' و 'qty'"), type=["xlsx"], key="excel_invoice_import")
+        if uploaded_file:
+            try:
+                df = pd.read_excel(uploaded_file)
+                if 'code' not in df.columns or 'qty' not in df.columns:
+                    st.error(t("Excel must contain columns named 'code' and 'qty'", "يجب أن يحتوي ملف الإكسل على أعمدة بأسماء 'code' و 'qty'"))
+                elif st.button(t("🚀 Process Excel & Add to Cart", "🚀 معالجة ملف الإكسل وإضافة المواد للسلة"), key="process_excel_btn"):
+                    if not project_name:
+                        st.warning(t("Please select a project first", "الرجاء اختيار المشروع أولاً قبل رفع الملف"))
+                    else:
+                        df_inv = load_inventory_cached()
+                        success_count = 0
+                        error_logs = []
+                        for index, row in df.iterrows():
+                            excel_code = str(row['code']).strip()
+                            try:
+                                excel_qty = float(row['qty'])
+                            except:
+                                excel_qty = 0.0
+                            line_no = index + 2
+                            if excel_qty <= 0:
+                                error_logs.append(f"السطر {line_no}: الكمية المطلوبة ({excel_qty}) غير صالحة.")
+                                continue
+                            matches = df_inv[df_inv['code'].astype(str).str.strip() == excel_code]
+                            if matches.empty:
+                                error_logs.append(f"السطر {line_no}: الكود '{excel_code}' غير موجود نهائياً بالمخزن.")
+                                continue
+                            r = matches.iloc[0].to_dict()
+                            max_available = float(r.get('qty', 0))
+                            item_proj = str(r.get('project_name') or r.get('project') or "").strip()
+                            proj_sel_clean = project_name.lower().replace("-", " ").split()
+                            item_proj_clean = item_proj.lower().replace("-", " ")
+                            is_project_match = any(word in item_proj_clean for word in proj_sel_clean if len(word) > 2)
+                            is_main_warehouse = "main" in item_proj_clean or "رئيسي" in item_proj_clean
+                            if not (is_project_match or is_main_warehouse):
+                                error_logs.append(f"السطر {line_no}: المادة تتبع لمشروع '{item_proj}' ولا يمكن صرفها للمشروع المختار.")
+                                continue
+                            if excel_qty > max_available:
+                                error_logs.append(f"السطر {line_no}: المادة '{r['item']}' كميتها المطلوبة ({excel_qty}) أكبر من المتاح ({max_available}).")
+                                continue
+                            st.session_state['cart_items'].append({
+                                'code': r['code'], 'item': r['item'], 'project': item_proj,
+                                'qty': excel_qty, 'unit': r['unit'], 'price': r['price'], 'supplier': r.get('supplier', '')
+                            })
+                            success_count += 1
+                        if success_count > 0:
+                            st.success(f"✅ تم إضافة {success_count} بند إلى السلة بنجاح!")
+                        if error_logs:
+                            with st.expander(t("View Import Warnings", "عرض تنبيهات وأخطاء الاستيراد")):
+                                for log in error_logs:
+                                    st.warning(log)
+                        st.rerun()
+            except Exception as excel_err:
+                st.error(f"خطأ أثناء قراءة ملف الإكسل: {excel_err}")
+        tab_cart, tab_return = st.tabs([t("🛒 Current Cart", "🛒 السلة الحالية"), t("↩️ Return Invoice", "↩️ مرتجع فواتير الصرف")])
+        with tab_cart:
+            if st.session_state['cart_items']:
+                st.subheader(t("🛒 Selected Items", "🛒 المواد المختارة في السلة"))
+                for i, item in enumerate(st.session_state['cart_items']):
+                    c1, c2, c3, c4 = st.columns([3, 1, 1, 0.5])
+                    with c1:
+                        st.write(f"**{item['item']}** ({item['code']})")
+                    with c2:
+                        st.write(f"{t('Qty', 'الكمية')}: {item['qty']}")
+                    with c3:
+                        st.write(f"{item['price']} {t('SAR', 'ريال')}")
+                    with c4:
+                        if st.button("❌", key=f"del_{i}"):
+                            st.session_state['cart_items'].pop(i)
+                            st.rerun()
+                st.divider()
+                col_clear, col_save = st.columns(2)
+                with col_clear:
+                    if st.button(t("🗑 Clear Cart", "🗑 تفريغ السلة"), key="clear_cart_btn", use_container_width=True):
+                        st.session_state['cart_items'] = []
+                        st.rerun()
+                with col_save:
+                    if st.button(t("✅ Save & Print", "✅ حفظ وطباعة"), type="primary", key="save_invoice_btn", use_container_width=True):
+                        if not recipient:
+                            st.error(t("Recipient required", "اسم المستلم مطلوب"))
+                        elif not project_name:
+                            st.error(t("Project required", "المشروع مطلوب"))
+                        else:
+                            last_val = get_setting("last_inv")
+                            new_no = int(last_val if last_val and str(last_val).isdigit() else 1000) + 1
+                            formatted_inv_no = f"{new_no:04d}"
+                            if save_invoice_web(recipient, project_name, st.session_state['cart_items']):
+                                pdf_buffer = generate_issue_pdf_web(recipient, project_name, formatted_inv_no, t("Issue Note", "سند صرف"), st.session_state['cart_items'])
+                                if pdf_buffer:
+                                    st.session_state['last_pdf'] = pdf_buffer.getvalue()
+                                    st.session_state['last_inv_no'] = formatted_inv_no
+                                    st.success(f"✅ تم الحفظ برقم: {formatted_inv_no}")
+                                    st.rerun()
+            else:
+                st.info(t("Cart is empty. Search and add items above.", "السلة فارغة. ابحث وأضف مواد أعلاه."))
+
+            if st.session_state.get("last_pdf"):
+                st.write("---")
+                st.download_button(label=t("📥 Download PDF Now", "📥 تحميل الفاتورة الآن"), data=st.session_state["last_pdf"], file_name=f"Invoice_{st.session_state.get('last_inv_no','0001')}.pdf", mime="application/pdf", key="download_pdf_btn", use_container_width=True)
+                if st.button(t("🆕 New Invoice", "🆕 فاتورة جديدة"), key="new_inv_btn", use_container_width=True):
+                    st.session_state['cart_items'] = []
+                    st.session_state['last_pdf'] = None
+                    st.rerun()
+
+        with tab_return:
+            st.subheader(t("↩️ Process Material Return", "↩️ معالجة مرتجع صرف المواد"))
+            return_doc_no = st.text_input(t("Enter Invoice / Document Number to Return", "أدخل رقم الفاتورة أو المستند المراد إرجاعه للمستودع"), key="return_doc_input")
+            if return_doc_no:
+                conn = get_db_connection()
+                cursor = conn.cursor(dictionary=True)
+                cursor.execute("SELECT * FROM transactions WHERE doc_no=%s AND type='OUT'", (return_doc_no,))
+                invoice_items = cursor.fetchall()
+                conn.close()
+                if invoice_items:
+                    st.info(f"📋 تم العثور على {len(invoice_items)} بند تابع للمستند رقم {return_doc_no}")
+                    df_ret = pd.DataFrame(invoice_items).rename(columns={'item': 'المادة', 'code': 'الكود', 'qty': 'الكمية المصرومة', 'project': 'المشروع', 'person': 'المستلم'})
+                    st.dataframe(df_ret[['المادة', 'الكود', 'الكمية المصرومة', 'المشروع', 'المستلم']], use_container_width=True)
+                    if st.button(t("Confirm Return Items to Stock", "🔄 تأكيد إرجاع المواد وعكس القيد بالمخزن"), type="primary", use_container_width=True, key="confirm_return_btn"):
+                        try:
+                            conn = get_db_connection()
+                            cursor = conn.cursor()
+                            for row in invoice_items:
+                                cursor.execute("UPDATE inventory SET qty = qty + %s WHERE code=%s AND (project=%s OR project_name=%s)", (row['qty'], row['code'], row['project'], row['project']))
+                                cursor.execute("INSERT INTO transactions (date, doc_no, code, item, qty, price, project, supplier, type) VALUES (NOW(), %s, %s, %s, %s, %s, %s, %s, 'IN')",
+                                               (f"RET-{return_doc_no}", row['code'], row['item'], row['qty'], row['price'], row['project'], f"مرتجع من {row['person']}"))
+                                cursor.execute("DELETE FROM transactions WHERE id=%s", (row['id'],))
+                            conn.commit()
+                            conn.close()
+                            st.cache_data.clear()
+                            st.success(f"✅ تم معالجة المرتجع للمستند {return_doc_no} بنجاح، وأُعيدت كافة المواد للمخزن.")
+                            st.rerun()
+                        except Exception as return_err:
+                            st.error(f"خطأ أثناء تنفيذ المرتجع: {return_err}")
+                else:
+                    st.warning(t("No outgoing invoice found with this number.", "لم يتم العثور على أي فاتورة صرف تحمل هذا الرقم في النظام."))
+
+    # ======================================
+    # 3️⃣ إدارة الفواتير
+    # ======================================
+    elif menu_key == "invoice_mgmt":
+        st.header(t("📄 Invoice Management", "📄 إدارة الفواتير"))
+        if "last_invoice_search" not in st.session_state:
+            st.session_state["last_invoice_search"] = []
+        st.subheader(t("🔎 Search & Print Invoice", "🔎 البحث وطباعة الفاتورة برقم السند"))
+        search_doc = st.text_input(t("Enter Invoice No", "ادخل رقم السند / الفاتورة"))
+        if st.button(t("Search", "بحث")):
+            if not search_doc.strip().isdigit():
+                st.error(t("Invoice must be numeric", "رقم السند يجب أن يكون رقماً"))
+            else:
+                conn = get_db_connection()
+                if conn:
+                    c = conn.cursor(dictionary=True)
+                    try:
+                        c.execute("SELECT * FROM transactions WHERE doc_no = %s ORDER BY id ASC", (search_doc.strip(),))
+                        st.session_state["last_invoice_search"] = c.fetchall()
+                    finally:
+                        c.close()
+                        conn.close()
+
+        results = st.session_state.get("last_invoice_search", [])
+        if results:
+            st.dataframe(pd.DataFrame(results), use_container_width=True)
+            first_row = results[0]
+            raw_doc = str(first_row.get('doc_no', ''))
+            formatted_doc_no = raw_doc.zfill(4) if raw_doc.isdigit() else raw_doc
+            recipient_val = str(first_row.get('person') or first_row.get('supplier') or '')
+            project_val = str(first_row.get('project') or '')
+            pdf_title = "Receipt Note" if first_row.get('type') == 'IN' else "Issue Note"
+            cart_items_for_pdf = [{'code': r.get('code', ''), 'item': r.get('item', ''), 'unit': r.get('unit', ''), 'qty': r.get('qty', 0), 'project': r.get('project', project_val)} for r in results]
+            pdf_buffer = generate_issue_pdf_web(recipient_val, project_val, formatted_doc_no, pdf_title, cart_items_for_pdf)
+            st.divider()
+            if pdf_buffer:
+                pdf_bytes = pdf_buffer.getvalue()
+                st.download_button(label=t(f"📥 Download PDF Invoice ({formatted_doc_no})", f"📥 تحميل الفاتورة بصيغة PDF ({formatted_doc_no})"), data=pdf_bytes, file_name=f"{pdf_title.replace(' ', '_')}_{formatted_doc_no}.pdf", mime="application/pdf", type="primary", use_container_width=True)
+                base64_pdf = base64.b64encode(pdf_bytes).decode('utf-8')
+                with st.expander(t("👁️ Preview PDF Invoice", "👁️ معاينة الفاتورة هنا"), expanded=True):
+                    st.markdown(f'<iframe src="data:application/pdf;base64,{base64_pdf}" width="100%" height="800" type="application/pdf"></iframe>', unsafe_allow_html=True)
+
+        st.divider()
+        st.subheader(t("⚙️ System Settings", "⚙️ إعدادات النظام"))
+        if st.session_state.get('user_role') == 'admin':
+            with st.expander(t("⚠️ Danger Zone: Reset Invoice Counter", "⚠️ منطقة العمليات الحساسة: إعادة ضبط عداد الفواتير")):
+                if st.button(t("🔄 Reset Invoice Counter to 01", "🔄 إعادة ضبط الترقيم إلى 01"), type="secondary"):
+                    set_setting("last_inv", "0")
+                    st.warning("تم تصفير العداد إلى 0.")
+                    st.rerun()
+
+    # ======================================
+    # 4️⃣ التقارير
+    # ======================================
+    elif menu_key == "reports":
+        st.header(t("📊 Reports & Analytics", "📊 التقارير والتحليلات"))
+        user_projects = get_user_projects(st.session_state['username'])
+        project_options = [t("All Projects", "كل المشاريع")] + user_projects
+        selected_project = st.selectbox(t("Filter by Project", "تصفية حسب المشروع"), project_options)
+        report_type = st.selectbox(t("Select Report Type", "اختر نوع التقرير"), [t("Incoming Logistics (IN)", "تقرير الوارد (إضافات المخزن)"), t("Outgoing Transactions (OUT)", "تقرير الصادر (حركات الصرف)")])
+        st.divider()
+
+        if selected_project == t("All Projects", "كل المشاريع"):
+            project_filter = ""
+            params = ()
+        else:
+            simple_name = selected_project.split(' ')[0].strip()
+            project_filter = "AND project LIKE %s"
+            params = (f"%{simple_name}%",)
+
+        if report_type == t("Incoming Logistics (IN)", "تقرير الوارد (إضافات المخزن)"):
+            st.subheader(f"📥 {report_type} - {selected_project}")
+            query = f"SELECT date as 'التاريخ', doc_no as 'رقم المستند', code as 'الكود', item as 'المادة', qty as 'الكمية', price as 'السعر', project as 'المشروع', supplier as 'المورد' FROM transactions WHERE type='IN' {project_filter} ORDER BY date DESC"
+            df_in = pd.read_sql(query, engine, params=params)
+            if not df_in.empty:
+                st.dataframe(df_in, use_container_width=True)
+                buf = io.BytesIO()
+                with pd.ExcelWriter(buf, engine='xlsxwriter') as writer:
+                    df_in.to_excel(writer, sheet_name='Incoming_Report', index=False)
+                st.download_button(label="📥 تصدير تقرير الوارد الحالي إلى Excel", data=buf.getvalue(), file_name=f"Incoming_Report_{selected_project}.xlsx", mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", use_container_width=True)
+            else:
+                st.info(t("No incoming records found", "لا توجد سجلات وارد لهذا المشروع"))
+        else:
+            st.subheader(f"📤 {report_type} - {selected_project}")
+            query = f"SELECT date as 'التاريخ', doc_no as 'رقم المستند', code as 'الكود', item as 'المادة', qty as 'الكمية', price as 'السعر', person as 'اسم المستلم', project as 'المشروع', (qty * price) as 'total' FROM transactions WHERE type='OUT' {project_filter} ORDER BY date DESC"
+            df_out = pd.read_sql(query, engine, params=params)
+            if not df_out.empty:
+                st.dataframe(df_out.rename(columns={'total': 'الإجمالي'}), use_container_width=True)
+                buf = io.BytesIO()
+                with pd.ExcelWriter(buf, engine='xlsxwriter') as writer:
+                    df_out.to_excel(writer, sheet_name='Outgoing_Report', index=False)
+                st.download_button(label="📥 تصدير تقرير الصادر الحالي إلى Excel", data=buf.getvalue(), file_name=f"Outgoing_Report_{selected_project}.xlsx", mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", use_container_width=True)
+            else:
+                st.info(t("No outgoing records found", "لا توجد سجلات صرف لهذا المشروع"))
+
+    # ======================================
+    # 5️⃣ استيراد / تصدير Excel (سريع دفعة واحدة)
+    # ======================================
+    elif menu_key == "import_export":
+        st.header(t("📥 Import & Export Data", "📥 استيراد وتصدير البيانات"))
+        user_projects = get_user_projects(st.session_state['username'])
+        if "Main Warehouse" not in user_projects:
+            user_projects.insert(0, "Main Warehouse")
+        target_project = st.selectbox(t("Select Target Project", "اختر المشروع المستهدف"), user_projects)
+        tab1, tab2 = st.tabs([t("Import (Excel)", "استيراد (إكسل)"), t("Export (Excel)", "تصدير (إكسل)")])
+
+        with tab1:
+            st.subheader(t("Import to Project", "استيراد بيانات للمشروع"))
+            if st.session_state.get("import_success_msg"):
+                st.success(st.session_state.pop("import_success_msg"))
+
+            up_file = st.file_uploader(t("Upload Excel File", "رفع ملف إكسل للمخزن"), type=["xlsx"])
+            if up_file:
+                df_upload = pd.read_excel(up_file)
+                for col in ['qty', 'price', 'main_q', 'main_qty']:
+                    if col in df_upload.columns:
+                        df_upload[col] = df_upload[col].astype(str).str.extract(r'(\d+\.?\d*)')
+                        df_upload[col] = pd.to_numeric(df_upload[col], errors='coerce').fillna(0)
+                df_upload = df_upload.fillna("")
+                df_upload['project'] = target_project
+                if 'supplier' not in df_upload.columns:
+                    df_upload['supplier'] = ""
+
+                total_rows = len(df_upload)
+                st.info(f"📊 تم اكتشاف {total_rows} بند لمشروع: {target_project}")
+                st.dataframe(df_upload.head(5))
+
+                if st.session_state.get("import_pdf"):
+                    st.download_button(label="📥 تحميل سند الاستلام PDF", data=st.session_state["import_pdf"], file_name="Import_Receipt.pdf", mime="application/pdf", use_container_width=True)
+
+                col_btn1, col_btn2 = st.columns(2)
+                with col_btn1:
+                    btn_confirm = st.button(t(f"Confirm Import {total_rows} Items", f"تأكيد استيراد {total_rows} بند"), use_container_width=True)
+                with col_btn2:
+                    btn_delete_last = st.button(t("Delete Last Import", "🗑️ حذف آخر عملية استيراد"), use_container_width=True, type="secondary")
+
+                if btn_confirm:
+                    try:
+                        doc_no = random.randint(100000, 999999)
+                        imported_items, trans_rows, to_insert, to_update = [], [], [], []
+                        conn = get_db_connection()
+                        cursor = conn.cursor()
+                        cursor.execute("SELECT code, id FROM inventory WHERE project=%s OR project_name=%s", (target_project, target_project))
+                        existing_map = {str(r[0]).strip(): r[1] for r in cursor.fetchall()}
+
+                        for _, row in df_upload.iterrows():
+                            code_val = str(row['code']).strip()
+                            if not code_val or code_val == 'nan':
+                                continue
+                            item_val = str(row['item']).strip()
+                            qty_val = float(row['qty'])
+                            unit_val = str(row['unit']).strip()
+                            price_val = float(row['price'])
+                            supplier_val = str(row.get('supplier', '')).strip()
+
+                            imported_items.append({"code": code_val, "item": item_val, "qty": qty_val, "unit": unit_val, "project": target_project})
+                            if code_val in existing_map:
+                                to_update.append((qty_val, existing_map[code_val]))
+                            else:
+                                to_insert.append((code_val, item_val, qty_val, unit_val, price_val, supplier_val, target_project, target_project))
+                            trans_rows.append((doc_no, code_val, item_val, qty_val, price_val, target_project, supplier_val))
+
+                        if to_update:
+                            cursor.executemany("UPDATE inventory SET qty = qty + %s WHERE id=%s", to_update)
+                        if to_insert:
+                            cursor.executemany("INSERT INTO inventory (code, item, qty, unit, price, supplier, project, project_name) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)", to_insert)
+                        if trans_rows:
+                            cursor.executemany("INSERT INTO transactions (date, doc_no, code, item, qty, price, project, supplier, type) VALUES (NOW(), %s, %s, %s, %s, %s, %s, %s, 'IN')", trans_rows)
+
+                        st.session_state["last_doc_no"] = doc_no
+                        conn.commit()
+                        cursor.close()
+                        conn.close()
+                        st.cache_data.clear()
+
+                        pdf_buffer = generate_issue_pdf_web("المستودع", target_project, doc_no, "سند استلام مواد", imported_items)
+                        if pdf_buffer:
+                            st.session_state["import_pdf"] = pdf_buffer.getvalue()
+                        st.session_state["import_success_msg"] = f"✅ تم استيراد {len(imported_items)} بند بنجاح بمستند رقم ({doc_no}) وتحديث المخزن!"
+                        st.rerun()
+                    except Exception as e:
+                        st.error(f"❌ خطأ أثناء الاستيراد: {e}")
+
+                if btn_delete_last:
+                    last_doc = st.session_state.get("last_doc_no")
+                    if not last_doc:
+                        st.warning("لا توجد عملية استيراد حديثة مسجلة في هذه الجلسة لحذفها.")
+                    else:
+                        try:
+                            conn = get_db_connection()
+                            cursor = conn.cursor()
+                            cursor.execute("SELECT code, qty, project FROM transactions WHERE doc_no=%s AND type='IN'", (last_doc,))
+                            for code_val, qty_val, proj_val in cursor.fetchall():
+                                cursor.execute("UPDATE inventory SET qty = GREATEST(0, qty - %s) WHERE code=%s AND (project=%s OR project_name=%s)", (qty_val, code_val, proj_val, proj_val))
+                            cursor.execute("DELETE FROM transactions WHERE doc_no=%s", (last_doc,))
+                            conn.commit()
+                            conn.close()
+                            st.cache_data.clear()
+                            st.session_state["last_doc_no"] = None
+                            st.session_state.pop("import_pdf", None)
+                            st.success(f"🗑️ تم حذف مستند الاستيراد رقم {last_doc} بنجاح!")
+                            st.rerun()
+                        except Exception as e:
+                            st.error(f"خطأ أثناء حذف البيانات: {e}")
+
+        with tab2:
+            st.subheader(t("Export Project Data", "تصدير بيانات المشروع"))
+            df_exp = load_inventory_cached()
+            df_exp = df_exp[(df_exp['project'] == target_project) | (df_exp['project_name'] == target_project)]
+            if not df_exp.empty:
+                buf_exp = io.BytesIO()
+                with pd.ExcelWriter(buf_exp, engine='xlsxwriter') as writer:
+                    df_exp.to_excel(writer, index=False, sheet_name='Inventory')
+                st.download_button(label=t(f"📥 Download {target_project} Excel", f"📥 تحميل ملف إكسل لـ {target_project}"), data=buf_exp.getvalue(), file_name=f"{target_project}_Inventory.xlsx", mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", use_container_width=True)
+            else:
+                st.info("لا توجد بيانات في هذا المشروع للتصدير.")
+
+    # ======================================
+    # 6️⃣ جرد المخزون
+    # ======================================
+    elif menu_key == "stock_audit":
+        st.header(t("🏢 ERP Stock Audit System", "🏢 نظام جرد احترافي"))
+        search_audit = st.text_input(t("Search by Code or Name", "ابحث بالكود أو الاسم"))
+        if search_audit:
+            df_all = load_inventory_cached()
+            df_items = df_all[df_all['code'].astype(str).str.contains(search_audit, case=False, na=False) | df_all['item'].astype(str).str.contains(search_audit, case=False, na=False)].copy()
+            if not df_items.empty:
+                df_items["display_text"] = df_items["code"].astype(str) + (" " * 8) + df_items["item"]
+                selected_display = st.selectbox(t("Select Item", "اختر الصنف"), df_items["display_text"])
+                selected_row = df_items[df_items["display_text"] == selected_display].iloc[0]
+                selected_code = selected_row["code"]
+                system_qty = float(selected_row["qty"])
+                item_name = selected_row["item"]
+
+                st.divider()
+                col1, col2 = st.columns(2)
+                with col1:
+                    st.info(f"الكمية المسجلة: {system_qty}")
+                with col2:
+                    real_qty = st.number_input(t("Real Quantity", "الكمية الفعلية"), min_value=0.0, value=system_qty)
+
+                difference = real_qty - system_qty
+                if difference > 0:
+                    st.success(f"Increase: +{difference}")
+                elif difference < 0:
+                    st.error(f"Decrease: {difference}")
+                else:
+                    st.warning(t("No difference", "لا يوجد فرق"))
+
+                reason = st.selectbox(t("Audit Reason", "سبب الجرد"), ["Damage", "Loss", "Entry Error", "Adjustment", "Other"])
+                employee = st.text_input(t("Employee Name", "اسم الموظف"))
+
+                if st.button(t("Apply ERP Audit", "تنفيذ الجرد الاحترافي")):
+                    if difference != 0 and employee:
+                        audit_no = generate_audit_number()
+                        try:
+                            with engine.begin() as conn:
+                                conn.execute(text("UPDATE inventory SET qty=:qty WHERE code=:code"), {"qty": real_qty, "code": selected_code})
+                                conn.execute(text("""
+                                    INSERT INTO stock_audit_log (audit_no, code, item, system_qty, real_qty, difference, reason, employee)
+                                    VALUES (:audit_no, :code, :item, :system_qty, :real_qty, :difference, :reason, :employee)
+                                """), {"audit_no": audit_no, "code": selected_code, "item": item_name, "system_qty": system_qty, "real_qty": real_qty, "difference": difference, "reason": reason, "employee": employee})
+                                movement_type = "AUDIT-IN" if difference > 0 else "AUDIT-OUT"
+                                conn.execute(text("""
+                                    INSERT INTO transactions (date, doc_no, type, code, item, qty, price)
+                                    VALUES (NOW(), :doc_no, :type, :code, :item, :qty, :price)
+                                """), {"doc_no": audit_no, "type": movement_type, "code": selected_code, "item": item_name, "qty": abs(difference), "price": float(selected_row["price"])})
+                            st.cache_data.clear()
+                            st.success(f"Audit Completed ✔️ ({audit_no})")
+                            st.rerun()
+                        except Exception as e:
+                            st.error(f"Error: {e}")
+                    else:
+                        st.warning("يرجى إدخال اسم الموظف والتأكد من تغيير الكمية")
+
+    # ======================================
+    # 7️⃣ سندات الموردين
+    # ======================================
+    elif menu_key == "supplier_receipts":
+        st.header(t("📂 Supplier Receipts", "📂 سندات الموردين"))
+        projects, vendors = [], []
+        try:
+            conn = get_db_connection()
+            with conn.cursor(dictionary=True) as cursor:
+                cursor.execute("SELECT DISTINCT id, project_name FROM project_permissions ORDER BY project_name ASC")
+                projects = cursor.fetchall()
+                cursor.execute("SELECT vendor_name FROM vendors ORDER BY vendor_name ASC")
+                vendors = cursor.fetchall()
+        except Exception as e:
+            st.error(f"DB Error: {e}")
+        finally:
+            if conn:
+                conn.close()
+
+        project_id_map = {p["project_name"]: p["id"] for p in projects}
+        project_names = sorted(list(set([p["project_name"] for p in projects])))
+        vendor_names = [v["vendor_name"] for v in vendors]
+
+        st.subheader(t("📝 Register New Receipt", "📝 تسجيل سند جديد"))
+        selected_date = st.date_input(t("Date", "التاريخ"), format="YYYY-MM-DD")
+        vendor_input = st.selectbox(t("Select or Type Vendor Name", "اختر المورد أو اكتب اسماً جديداً"), options=[""] + vendor_names + ["➕ إضافة مورد جديد..."])
+        selected_vendor = st.text_input(t("Type New Vendor Name", "اكتب اسم المورد الجديد هنا:")).strip() if vendor_input == "➕ إضافة مورد جديد..." else vendor_input
+        project_name_input = st.selectbox(t("Select Project Code", "اختر رمز المشروع"), options=[""] + project_names)
+        uploaded_files = st.file_uploader(t("Upload PDF Files", "رفع ملفات PDF"), type=["pdf"], accept_multiple_files=True)
+
+        if st.button(t("Save and Process", "حفظ ومعالجة البيانات")):
+            if not selected_vendor or not project_name_input or not uploaded_files:
+                st.error(t("Please fill in all fields and upload files.", "الرجاء تعبئة جميع الحقول ورفع الملفات."))
+            else:
+                project_id = project_id_map.get(project_name_input)
+                project_dir = os.path.join("project_uploads", project_name_input)
+                os.makedirs(project_dir, exist_ok=True)
+                conn = get_db_connection()
+                cursor = conn.cursor()
+                date_str = selected_date.strftime("%Y-%m-%d")
+                if selected_vendor not in vendor_names:
+                    cursor.execute("INSERT IGNORE INTO vendors (vendor_name) VALUES (%s)", (selected_vendor,))
+                for up_f in uploaded_files:
+                    if up_f.name.lower().endswith(".pdf"):
+                        clean_name = "".join([c for c in f"{selected_vendor} - {date_str} - {project_name_input}.pdf" if c.isalnum() or c in "._- "]).strip()
+                        dst_path = os.path.join(project_dir, clean_name)
+                        with open(dst_path, "wb") as f:
+                            f.write(up_f.getbuffer())
+                        cursor.execute("INSERT INTO supplier_documents (project_id, file_name, file_path, file_size, uploaded_by) VALUES (%s, %s, %s, %s, %s)",
+                                       (project_id, clean_name, dst_path, up_f.size, current_user))
+                        st.success(f"✅ {clean_name}")
+                conn.commit()
+                cursor.close()
+                conn.close()
+                st.rerun()
+
+        st.divider()
+        st.subheader(t("📂 Browse & Download Receipts", "📂 تصفح وتحميل السندات"))
+        search_project_select = st.selectbox(t("Select Project to View Files", "اختر المشروع لعرض ملفاته"), options=[""] + project_names, key="search_project_select")
+        if search_project_select:
+            project_dir = os.path.join("project_uploads", search_project_select)
+            files_list = [f for f in os.listdir(project_dir) if f.lower().endswith(".pdf")] if os.path.exists(project_dir) else []
+            search_pdf = st.text_input(t("Search by Vendor, Date, or File Name", "بحث باسم المورد، التاريخ، أو اسم الملف"))
+            filtered_files = [f for f in files_list if search_pdf.lower() in f.lower()] if search_pdf else files_list
+            for fname in filtered_files:
+                fpath = os.path.join(project_dir, fname)
+                safe_key = fname.replace(".", "_").replace(" ", "_").replace("-", "_")
+                with st.expander(f"📄 {fname}", expanded=False):
+                    with open(fpath, "rb") as f:
+                        pdf_data = f.read()
+                    st.download_button(t("📥 Download", "📥 تحميل"), pdf_data, file_name=fname, key=f"btn_dl_{safe_key}", mime="application/pdf")
+                    b64_doc = base64.b64encode(pdf_data).decode('utf-8')
+                    st.markdown(f'<iframe src="data:application/pdf;base64,{b64_doc}" width="100%" height="600" type="application/pdf"></iframe>', unsafe_allow_html=True)
+    # ======================================
+    # 8️⃣ إدارة العهد
+    # ======================================
+    elif menu_key == "equipment_custody":
+        if "custody_cart" not in st.session_state:
+            st.session_state["custody_cart"] = []
+        if "pdf_blob" not in st.session_state:
+            st.session_state["pdf_blob"] = None
+
+        def get_known_recipients():
+            try:
+                conn = get_db_connection()
+                cursor = conn.cursor(dictionary=True)
+                cursor.execute("SELECT recipient, national_id, project FROM equipment_custody GROUP BY recipient, national_id, project")
+                data = cursor.fetchall()
+                conn.close()
+                return data
+            except:
+                return []
+
+        st.header(t("📋 Equipment Custody Management", "📋 إدارة العهدة"))
+        known_users = get_known_recipients()
+        search_options = {f"{u['recipient']} | {u['national_id']}": u for u in known_users}
+        tab_add, tab_search, tab_report, tab_alerts = st.tabs([t("➕ New Entry", "➕ حركة جديدة"), t("🔍 Manage", "🔍 إدارة المراجعة"), t("📊 Report", "📊 جرد صافي العهدة"), t("⚠️ Alerts", "⚠️ تنبيهات التأخير")])
+
+        with tab_add:
+            if st.button(t("🆕 New Receipt", "🆕 سند جديد / تصفير"), use_container_width=True, key="reset_custody"):
+                st.session_state["custody_cart"] = []
+                st.session_state["pdf_blob"] = None
+                st.rerun()
+
+            if st.session_state.get("pdf_blob"):
+                st.download_button(label="📥 تحميل السند PDF", data=st.session_state["pdf_blob"], file_name="Receipt.pdf", mime="application/pdf", use_container_width=True, type="primary")
+                st.divider()
+
+            m_type = st.selectbox(t("Type", "نوع الحركة"), ["OUT", "IN"], format_func=lambda x: "إعطاء عهدة (OUT)" if x == "OUT" else "إرجاع عهدة (IN)")
+            selected_option = st.selectbox(t("Search Name/ID", "ابحث عن مستلم (اسم/هوية)"), options=[""] + list(search_options.keys()))
+            new_name = st.text_input(t("Or New Name", "أو اسم مستلم جديد"))
+
+            if new_name:
+                final_recipient, default_id, default_pj = new_name, "", ""
+            elif selected_option:
+                u_d = search_options[selected_option]
+                final_recipient, default_id, default_pj = u_d['recipient'], u_d['national_id'], u_d['project']
+            else:
+                final_recipient, default_id, default_pj = "", "", ""
+
+            c_id, c_pj, c_it = st.columns(3)
+            with c_id:
+                cust_id = st.text_input(t("ID No", "رقم الهوية"), value=default_id, key="c_id_input")
+            with c_pj:
+                cust_project = st.text_input(t("Project", "المشروع"), value=default_pj, key="c_pj_input")
+            with c_it:
+                cust_item = st.text_input(t("Item", "المعدة / الجهاز"), key="c_item_input")
+
+            c_qty, c_date = st.columns(2)
+            with c_qty:
+                cust_qty = st.number_input(t("Qty", "الكمية"), min_value=1.0, value=1.0)
+            with c_date:
+                cust_date = st.date_input(t("Date", "التاريخ"))
+
+            if st.button(t("➕ Add to List", "➕ إضافة للقائمة"), use_container_width=True):
+                if final_recipient and cust_item and cust_id:
+                    st.session_state["custody_cart"].append({"item": cust_item, "qty": cust_qty, "date": str(cust_date), "proj": cust_project, "recipient": final_recipient, "id": cust_id, "type": m_type})
+                    st.success(t("Added to list", "تمت الإضافة للقائمة"))
+                    st.rerun()
+                else:
+                    st.error(t("Please fill Name, ID and Item", "يرجى إكمال الاسم والهوية والصنف"))
+
+            if st.session_state["custody_cart"]:
+                st.divider()
+                st.subheader(t("Items in Receipt", "الأصناف في السند الحالي"))
+                st.table(pd.DataFrame(st.session_state["custody_cart"]))
+                if st.button(t("✅ Final Save & Generate", "✅ حفظ نهائي واستخراج السند"), type="primary", use_container_width=True):
+                    try:
+                        conn = get_db_connection()
+                        cursor = conn.cursor()
+                        current_year = datetime.now().year
+                        last_val = get_setting("last_cust_no") or "0"
+                        new_no = int(last_val) + 1
+                        is_return = any(row['type'] == 'IN' for row in st.session_state["custody_cart"])
+                        doc_no = f"RET-{current_year}-{new_no:04d}" if is_return else f"{current_year}-{new_no:04d}"
+                        doc_title = t("Return Note", "سند مرتجع عهدة") if is_return else t("Custody Note", "سند استلام عهدة")
+
+                        for row in st.session_state["custody_cart"]:
+                            cursor.execute("""
+                                INSERT INTO equipment_custody (recipient, national_id, project, item, qty, move_type, custody_date, doc_no)
+                                VALUES (%s,%s,%s,%s,%s,%s,%s,%s)
+                            """, (row['recipient'], row['id'], row['proj'], row['item'], row['qty'], row['type'], row['date'], doc_no))
+                        conn.commit()
+                        set_setting("last_cust_no", str(new_no))
+                        pdf_buf = generate_custody_pdf_web(final_recipient, cust_id, cust_project, doc_no, doc_title, st.session_state["custody_cart"])
+                        if pdf_buf:
+                            st.session_state["pdf_blob"] = pdf_buf.getvalue()
+                        st.session_state["custody_cart"] = []
+                        conn.close()
+                        st.rerun()
+                    except Exception as e:
+                        st.error(f"Error during save: {e}")
+        with tab_search:
+            st.subheader(t("🔍 Manage & Review", "🔍 مراجعة الحركات"))
+            confirm_delete = st.checkbox("أوافق على حذف جميع سجلات العهدة الحالية نهائياً لتصفير النظام")
+            if st.button("🗑️ حذف السجلات وتصفير العهدة بالكامل", type="primary", use_container_width=True, disabled=not confirm_delete):
+                try:
+                    conn = get_db_connection()
+                    cursor = conn.cursor()
+                    cursor.execute("DELETE FROM equipment_custody")
+                    set_setting("last_cust_no", "0")
+                    conn.commit()
+                    conn.close()
+                    st.success("✅ تم حذف جميع السجلات وتصفير العهدة بنجاح!")
+                    st.rerun()
+                except Exception as e:
+                    st.error(f"❌ حدث خطأ أثناء محاولة مسح البيانات: {e}")
+
+            search_query = st.text_input(t("Search...", "ابحث باسم المستلم، الهوية، أو المعدة"), key="search_cust_review")
+            try:
+                conn = get_db_connection()
+                cursor = conn.cursor(dictionary=True)
+                cursor.execute("""
+                    SELECT *, CASE WHEN move_type = 'OUT' THEN '📥 إعطاء' ELSE '📤 إرجاع' END as status_display
+                    FROM equipment_custody
+                    WHERE recipient LIKE %s OR national_id LIKE %s OR item LIKE %s
+                    ORDER BY custody_date DESC
+                """, (f"%{search_query}%", f"%{search_query}%", f"%{search_query}%"))
+                rows = cursor.fetchall()
+                conn.close()
+                if rows:
+                    df_search = pd.DataFrame(rows)
+                    output = io.BytesIO()
+                    with pd.ExcelWriter(output, engine='xlsxwriter') as writer:
+                        df_search.to_excel(writer, index=False, sheet_name='Custody_Report')
+                    st.download_button(label=t("📥 Export to Excel", "📥 تصدير إلى إكسل"), data=output.getvalue(), file_name=f"Custody_Search_{datetime.now().strftime('%Y%m%d')}.xlsx", mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", use_container_width=True)
+                    for row in rows:
+                        with st.expander(f"{row['status_display']} | {row['custody_date']} | {row['recipient']} -> {row['item']}"):
+                            c1, c2, c3 = st.columns(3)
+                            with c1:
+                                st.write(f"**رقم السند:** {row['doc_no']}")
+                                st.write(f"**رقم الهوية:** {row['national_id']}")
+                            with c2:
+                                st.write(f"**المعدة:** {row['item']}")
+                                st.write(f"**الكمية:** {row['qty']}")
+                            with c3:
+                                st.write(f"**المشروع:** {row['project']}")
+                                st.write(f"**النوع:** {row['move_type']}")
+                else:
+                    st.info(t("No records found", "لا توجد سجلات تطابق بحثك"))
+            except Exception as e:
+                st.error(f"Search Error: {e}")
+
+        with tab_report:
+            st.subheader(t("📊 Net Custody Report", "📊 تقرير صافي العهدة الحالية"))
+            try:
+                conn = get_db_connection()
+                query = """
+                    SELECT recipient AS 'المستلم', national_id AS 'رقم الهوية', item AS 'المعدة/الجهاز', project AS 'المشروع',
+                    SUM(CASE WHEN move_type = 'OUT' THEN qty ELSE 0 END) - SUM(CASE WHEN move_type = 'IN' THEN qty ELSE 0 END) AS 'الرصيد الحالي'
+                    FROM equipment_custody GROUP BY recipient, national_id, item, project HAVING `الرصيد الحالي` > 0
+                """
+                df_report = pd.read_sql(query, conn)
+                conn.close()
+                if not df_report.empty:
+                    output = io.BytesIO()
+                    with pd.ExcelWriter(output, engine='xlsxwriter') as writer:
+                        df_report.to_excel(writer, index=False, sheet_name='Net_Custody')
+                    st.download_button(label=t("📥 Export Net Custody to Excel", "📥 تصدير جرد العهدة إلى إكسل"), data=output.getvalue(), file_name=f"Net_Custody_Report_{datetime.now().strftime('%Y%m%d')}.xlsx", mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", use_container_width=True)
+                    st.dataframe(df_report, use_container_width=True)
+                else:
+                    st.warning("لا توجد عهد نشطة حالياً.")
+            except Exception as e:
+                st.error(f"Report Error: {e}")
+
+        with tab_alerts:
+            st.subheader(t("⚠️ Late Returns", "⚠️ عهد متأخرة (>30 يوم)"))
+            try:
+                conn = get_db_connection()
+                cursor = conn.cursor(dictionary=True)
+                cursor.execute("""
+                    SELECT recipient AS 'المستلم', item AS 'المعدة', custody_date AS 'تاريخ الاستلام', DATEDIFF(CURDATE(), custody_date) AS 'أيام التأخير'
+                    FROM equipment_custody
+                    WHERE move_type = 'OUT' AND (recipient, item) NOT IN (SELECT recipient, item FROM equipment_custody WHERE move_type = 'IN')
+                    AND DATEDIFF(CURDATE(), custody_date) > 30
+                """)
+                late_rows = cursor.fetchall()
+                conn.close()
+                if late_rows:
+                    st.table(pd.DataFrame(late_rows))
+                else:
+                    st.success(t("No late items found.", "لا يوجد متأخرات حالياً."))
+            except Exception as e:
+                st.error(f"Alerts Error: {e}")
+    # ======================================
+    # 9️⃣ الإعدادات والمستخدمين
+    # ======================================
+    elif menu_key == "settings":
+        if st.session_state['user_role'] == 'admin':
+            t1, t2, t3 = st.tabs([t("Settings", "الإعدادات"), t("Users", "المستخدمين"), t("Backup", "النسخ")])
+            with t1:
+                with st.form("set_f"):
+                    c_n = st.text_input(t("Company", "الشركة"), get_setting("company"))
+                    addr = st.text_input(t("Address", "العنوان"), get_setting("addr1"))
+                    logo = st.file_uploader(t("Logo", "الشعار"), type=["jpg", "png"])
+                    watermark = st.file_uploader(t("Watermark Logo", "الشعار المائي"), type=["jpg", "png"])
+                    if st.form_submit_button(t("Save", "حفظ")):
+                        set_setting("company", c_n)
+                        set_setting("addr1", addr)
+                        if logo:
+                            with open("logo.png", "wb") as f:
+                                f.write(logo.getbuffer())
+                            set_setting("logo", "logo.png")
+                        if watermark:
+                            with open("watermark.png", "wb") as f:
+                                f.write(watermark.getbuffer())
+                            set_setting("watermark", "watermark.png")
+                        st.success("✅ تم حفظ الإعدادات والشعارات السحابية بنجاح!")
+                        st.rerun()
+
+                st.divider()
+                st.subheader("➕ إضافة مشروع جديد")
+                new_project_name = st.text_input("اسم المشروع الجديد")
+                if st.button("➕ إنشاء المشروع"):
+                    if new_project_name.strip():
+                        if add_project(new_project_name.strip()):
+                            st.success("✅ تم إنشاء المشروع بنجاح")
+                            st.rerun()
+                        else:
+                            st.error("❌ فشل إنشاء المشروع")
+                    else:
+                        st.warning("أدخل اسم المشروع")
+
+            with t2:
+                add_user_web_ui()
+                st.divider()
+                st.subheader(t("Manage Users & Full Permissions", "إدارة المستخدمين والصلاحيات الشاملة"))
+                all_users = get_all_users_list()
+                if all_users:
+                    target_user = st.selectbox(t("Select User", "اختر المستخدم للتعديل"), all_users)
+                    current_user_menus = get_user_menu_perms(target_user)
+                    current_user_projs = get_user_projects(target_user)
+                    with st.form("master_user_edit_form"):
+                        col1, col2 = st.columns(2)
+                        with col1:
+                            new_name = st.text_input(t("Username", "اسم المستخدم"), value=target_user)
+                        with col2:
+                            new_pass = st.text_input(t("New Password", "كلمة مرور جديدة"), type="password")
+                        valid_defaults = [m for m in current_user_menus if m in all_menu_map]
+                        selected_menus = st.multiselect(t("Allowed Menus", "القوائم المسموحة"), options=list(all_menu_map.keys()), default=valid_defaults, format_func=lambda x: all_menu_map[x])
+                        selected_projs = st.multiselect(t("Allowed Projects", "المشاريع المسموحة"), options=get_system_projects(), default=current_user_projs)
+                        new_proj_manual = st.text_input(t("Add Project Manually", "إضافة اسم مشروع جديد يدوياً"))
+
+                        if st.form_submit_button(t("Save All Permissions", "حفظ كافة التغييرات")):
+                            try:
+                                conn = get_db_connection()
+                                c = conn.cursor()
+                                if new_pass:
+                                    hashed_pw = bcrypt.hashpw(new_pass.encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
+                                    c.execute("UPDATE users SET password = %s WHERE username = %s", (hashed_pw, target_user))
+                                if new_name != target_user:
+                                    c.execute("SELECT username FROM users WHERE username = %s", (new_name,))
+                                    if c.fetchone():
+                                        st.error("اسم المستخدم محجوز مسبقاً")
+                                        st.stop()
+                                    c.execute("UPDATE users SET username = %s WHERE username = %s", (new_name, target_user))
+                                    c.execute("UPDATE project_permissions SET username = %s WHERE username = %s", (new_name, target_user))
+                                    c.execute("UPDATE user_menu_permissions SET username = %s WHERE username = %s", (new_name, target_user))
+
+                                c.execute("DELETE FROM user_menu_permissions WHERE username = %s", (new_name,))
+                                for m in selected_menus:
+                                    c.execute("INSERT INTO user_menu_permissions (username, menu_name) VALUES (%s, %s)", (new_name, m))
+
+                                c.execute("DELETE FROM project_permissions WHERE username = %s", (new_name,))
+                                final_projs = set(selected_projs)
+                                if new_proj_manual.strip():
+                                    final_projs.add(new_proj_manual.strip())
+                                for p in final_projs:
+                                    c.execute("INSERT INTO project_permissions (username, project_name) VALUES (%s, %s)", (new_name, p))
+                                conn.commit()
+                                st.cache_data.clear()
+                                st.success("✅ تم تحديث الصلاحيات بنجاح!")
+                                st.rerun()
+                            except Exception as e:
+                                st.error(f"Error: {str(e)}")
+                            finally:
+                                conn.close()
+
+            with t3:
+                backup_database_web()
+
+            st.divider()
+            st.subheader(t("⚠️ Admin Actions", "⚠️ إجراءات المسؤول"))
+            if st.button(t("🗑 Delete All Inventory", "🗑 حذف كل المخزون")):
+                st.session_state["confirm_delete_inventory"] = True
+            if st.session_state.get("confirm_delete_inventory"):
+                st.warning(t("⚠️ This will delete ALL inventory permanently!", "⚠️ سيتم حذف كل المخزون نهائيًا!"))
+                if st.button(t("✅ Confirm Delete Inventory", "✅ تأكيد حذف المخزون")):
+                    conn = get_db_connection()
+                    c = conn.cursor()
+                    c.execute("TRUNCATE TABLE inventory")
+                    c.execute("TRUNCATE TABLE inventory_logs")
+                    conn.commit()
+                    c.close()
+                    conn.close()
+                    st.cache_data.clear()
+                    st.session_state["confirm_delete_inventory"] = False
+                    st.rerun()
+
+            if st.button(t("🗑 Delete All Transactions", "🗑 حذف كل الفواتير")):
+                st.session_state["confirm_delete_transactions"] = True
+            if st.session_state.get("confirm_delete_transactions"):
+                st.warning(t("⚠️ This will delete ALL invoices permanently!", "⚠️ سيتم حذف كل الفواتير نهائيًا!"))
+                if st.button(t("✅ Confirm Delete Transactions", "✅ تأكيد حذف الفواتير")):
+                    conn = get_db_connection()
+                    c = conn.cursor()
+                    c.execute("TRUNCATE TABLE transactions")
+                    conn.commit()
+                    c.close()
+                    conn.close()
+                    st.cache_data.clear()
+                    st.session_state["confirm_delete_transactions"] = False
+                    st.rerun()
+
+# إخفاء شريط المطورين في Streamlit
 hide_streamlit_style = """
-
+<style>
 #MainMenu {visibility: hidden;}
 footer {visibility: hidden;}
 header {visibility: hidden;}
 .stAppDeployButton {display:none !important;}
 [data-testid="stStatusWidget"] {visibility: hidden;}
-
+</style>
 """
 st.markdown(hide_streamlit_style, unsafe_allow_html=True)
