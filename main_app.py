@@ -94,6 +94,7 @@ def get_db_connection(include_db=True):
             return None
 
 # ================== تهيئة وإنشاء الجداول تلقائياً ==================
+@st.cache_resource
 def init_db():
     conn = get_db_connection()
     if not conn:
@@ -647,51 +648,58 @@ def perform_stock_audit(code, real_qty):
         c.close()
         conn.close()
 
-def import_excel_web(uploaded_file):
-    # تم تصحيح المسافة البادئة لهذه الدالة
-    if uploaded_file is None: return
+def import_excel_web(uploaded_file, target_project="Main Warehouse"):
+    if uploaded_file is None:
+        return
     try:
         df = pd.read_excel(uploaded_file)
         required = ['code', 'item', 'qty', 'unit', 'price', 'project', 'supplier', 'main_qty']
         if not all(col in df.columns for col in required):
             st.error(t(f"❌ Import error: File must contain columns: {str(required)}", f"❌ خطأ استيراد: يجب أن يحتوي الملف على الأعمدة: {str(required)}"))
             return
+
+        conn = get_db_connection()
+        if not conn:
+            return
+        c = conn.cursor()
         success_count = 0
+
         for _, row in df.iterrows():
-
-            try:
-
-                update_or_insert_inventory(
-                    code=str(row['code']),
-                    item=str(row['item']),
-                    qty=row['qty'],
-                    unit=str(row['unit']),
-                    price=row['price'],
-                    project=selected_project,
-                    supplier=str(row['supplier']),
-                    main_qty=row['main_qty']
-                )
-
-                success_count += 1
-
-            except:
+            code = str(row['code']).strip()
+            if not code or code == 'nan':
                 continue
+            item = str(row['item']).strip()
+            qty = float(row['qty']) if pd.notna(row['qty']) else 0.0
+            unit = str(row['unit']).strip() if pd.notna(row['unit']) else ""
+            price = float(row['price']) if pd.notna(row['price']) else 0.0
+            proj = str(row['project']).strip() if pd.notna(row['project']) and str(row['project']).strip() else target_project
+            supplier = str(row['supplier']).strip() if pd.notna(row['supplier']) else ""
+            main_qty = float(row['main_qty']) if pd.notna(row['main_qty']) else 0.0
 
-        st.success(
-            t(
-                f"✅ {success_count} items imported successfully.",
-                f"✅ تم استيراد {success_count} صنف بنجاح."
-            )
-        )
+            c.execute("SELECT id, qty, main_qty FROM inventory WHERE code=%s AND (project=%s OR project_name=%s)", (code, proj, proj))
+            existing = c.fetchone()
+            if existing:
+                inv_id, old_qty, old_main = existing
+                new_qty = (float(old_qty) if old_qty else 0.0) + qty
+                new_main = (float(old_main) if old_main else 0.0) + main_qty
+                c.execute("""UPDATE inventory SET item=%s, qty=%s, unit=%s, price=%s, project=%s, project_name=%s, supplier=%s, main_qty=%s
+                             WHERE id=%s""", (item, new_qty, unit, price, proj, proj, supplier, new_main, inv_id))
+            else:
+                c.execute("""INSERT INTO inventory (code, item, qty, unit, price, project, project_name, supplier, main_qty)
+                             VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)""", (code, item, qty, unit, price, proj, proj, supplier, main_qty))
 
+            c.execute("""INSERT INTO inventory_logs (code, item, qty, project, supplier, date)
+                         VALUES (%s, %s, %s, %s, %s, NOW())""", (code, item, qty, proj, supplier))
+            success_count += 1
+
+        conn.commit()
+        c.close()
+        conn.close()
+        st.cache_data.clear()
+        st.success(t(f"✅ {success_count} items imported successfully.", f"✅ تم استيراد {success_count} بند بنجاح."))
     except Exception as e:
+        st.error(t(f"❌ Failed to read Excel file: {e}", f"❌ فشل قراءة ملف الإكسل: {e}"))
 
-        st.error(
-            t(
-                f"❌ Failed to read Excel file: {e}",
-                f"❌ فشل قراءة ملف الإكسل: {e}"
-            )
-        )
 def delete_inventory_item_web(code):
     conn = get_db_connection()
     if not conn: return
