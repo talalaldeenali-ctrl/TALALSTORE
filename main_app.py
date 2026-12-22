@@ -450,7 +450,7 @@ def generate_custody_pdf_web(recipient, national_id, project, doc_no, title, ite
         return None
 
 
-
+@st.cache_data(ttl=120)
 def get_user_menu_perms(user):
     conn = get_db_connection()
     c = conn.cursor()
@@ -460,9 +460,10 @@ def get_user_menu_perms(user):
     res = [row[0] for row in c.fetchall()]
     conn.close()
     return res
+    
 
 
-
+@st.cache_data(ttl=60)
 def get_user_projects(username):
     try:
         conn = get_db_connection()
@@ -486,13 +487,13 @@ def get_user_projects(username):
     except Exception as e:
         st.error(f"خطأ في جلب المشاريع: {e}")
         return []
-
+@st.cache_data(ttl=120)
 def get_setting(k):
     try:
         df = pd.read_sql(f"SELECT value FROM settings WHERE key_col='{k}'", engine)
         return df['value'].iloc[0] if not df.empty else ""
     except: return ""
-
+@st.cache_data(ttl=120)
 def set_setting(k, v):
     conn = get_db_connection()
     if not conn: return
@@ -515,6 +516,7 @@ def generate_audit_number():
     count = int(result.iloc[0]["total"]) + 1
 
     return f"AUD-{year}-{str(count).zfill(4)}"
+@st.cache_data(ttl=60)
 def get_projects_list():
     try:
         conn = get_db_connection()
