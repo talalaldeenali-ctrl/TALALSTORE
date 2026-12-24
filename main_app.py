@@ -1098,6 +1098,8 @@ if st.session_state.get('logged_in', False):
                         source_color = "green" if is_project_match else ("blue" if is_main_warehouse else "red")
                         st.markdown(f"**{r['item']}** | {r['code']}  \n{t('Available Stock', 'المخزون المتاح')}: **{max_available} {r['unit']}** | :{source_color}[{item_proj}]")
 
+        
+
         st.markdown("---")
         st.subheader(t("📊 Import via Excel", "📊 استيراد الفاتورة عبر إكسل"))
         uploaded_file = st.file_uploader(t("Upload Excel file (.xlsx) with 'code' and 'qty'", "ارفع ملف إكسل (.xlsx) يحتوي على 'code' و 'qty'"), type=["xlsx"], key="excel_invoice_import")
