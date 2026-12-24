@@ -1458,6 +1458,9 @@ if st.session_state.get('logged_in', False):
     # ======================================
     # 6️⃣ جرد المخزون
     # ======================================
+    # ======================================
+    # 6️⃣ جرد المخزون
+    # ======================================
     elif menu_key == "stock_audit":
         st.header(t("🏢 ERP Stock Audit System", "🏢 نظام جرد احترافي"))
         search_audit = st.text_input(t("Search by Code or Name", "ابحث بالكود أو الاسم"))
@@ -1465,17 +1468,25 @@ if st.session_state.get('logged_in', False):
             df_all = load_inventory_cached()
             df_items = df_all[df_all['code'].astype(str).str.contains(search_audit, case=False, na=False) | df_all['item'].astype(str).str.contains(search_audit, case=False, na=False)].copy()
             if not df_items.empty:
-                df_items["display_text"] = df_items["code"].astype(str) + (" " * 8) + df_items["item"]
+                df_items["proj_label"] = df_items["project_name"].fillna(df_items["project"]).fillna("")
+                df_items["display_text"] = (
+                    df_items["code"].astype(str) + " | " +
+                    df_items["item"].astype(str) + " | " +
+                    df_items["proj_label"].astype(str) + " (الكمية: " + df_items["qty"].astype(str) + ") | #" +
+                    df_items["id"].astype(str)
+                )
                 selected_display = st.selectbox(t("Select Item", "اختر الصنف"), df_items["display_text"])
                 selected_row = df_items[df_items["display_text"] == selected_display].iloc[0]
+                selected_id = int(selected_row["id"])
                 selected_code = selected_row["code"]
                 system_qty = float(selected_row["qty"])
                 item_name = selected_row["item"]
+                item_proj = selected_row["proj_label"]
 
                 st.divider()
                 col1, col2 = st.columns(2)
                 with col1:
-                    st.info(f"الكمية المسجلة: {system_qty}")
+                    st.info(f"الكمية المسجلة ({item_proj}): {system_qty}")
                 with col2:
                     real_qty = st.number_input(t("Real Quantity", "الكمية الفعلية"), min_value=0.0, value=system_qty)
 
@@ -1495,16 +1506,16 @@ if st.session_state.get('logged_in', False):
                         audit_no = generate_audit_number()
                         try:
                             with engine.begin() as conn:
-                                conn.execute(text("UPDATE inventory SET qty=:qty WHERE code=:code"), {"qty": real_qty, "code": selected_code})
+                                conn.execute(text("UPDATE inventory SET qty=:qty WHERE id=:id"), {"qty": real_qty, "id": selected_id})
                                 conn.execute(text("""
                                     INSERT INTO stock_audit_log (audit_no, code, item, system_qty, real_qty, difference, reason, employee)
                                     VALUES (:audit_no, :code, :item, :system_qty, :real_qty, :difference, :reason, :employee)
                                 """), {"audit_no": audit_no, "code": selected_code, "item": item_name, "system_qty": system_qty, "real_qty": real_qty, "difference": difference, "reason": reason, "employee": employee})
                                 movement_type = "AUDIT-IN" if difference > 0 else "AUDIT-OUT"
                                 conn.execute(text("""
-                                    INSERT INTO transactions (date, doc_no, type, code, item, qty, price)
-                                    VALUES (NOW(), :doc_no, :type, :code, :item, :qty, :price)
-                                """), {"doc_no": audit_no, "type": movement_type, "code": selected_code, "item": item_name, "qty": abs(difference), "price": float(selected_row["price"])})
+                                    INSERT INTO transactions (date, doc_no, type, code, item, qty, price, project)
+                                    VALUES (NOW(), :doc_no, :type, :code, :item, :qty, :price, :project)
+                                """), {"doc_no": audit_no, "type": movement_type, "code": selected_code, "item": item_name, "qty": abs(difference), "price": float(selected_row["price"]), "project": item_proj})
                             st.cache_data.clear()
                             st.success(f"Audit Completed ✔️ ({audit_no})")
                             st.rerun()
@@ -1512,6 +1523,7 @@ if st.session_state.get('logged_in', False):
                             st.error(f"Error: {e}")
                     else:
                         st.warning("يرجى إدخال اسم الموظف والتأكد من تغيير الكمية")
+
 
     # ======================================
     # 7️⃣ سندات الموردين
