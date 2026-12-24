@@ -594,12 +594,16 @@ def save_invoice_web(recipient, project_name, cart):
         last_val = get_setting("last_inv")
         invoice_no = int(last_val if last_val and str(last_val).isdigit() else 1000) + 1
         for entry in cart:
+            row_id = entry.get('id')
             code = entry.get('code')
             item = entry.get('item')
             item_source_proj = entry.get('project')
             qty = float(entry.get('qty', 0))
 
-            c.execute("SELECT qty FROM inventory WHERE code=%s AND (project=%s OR project_name=%s)", (code, item_source_proj, item_source_proj))
+            if row_id:
+                c.execute("SELECT qty FROM inventory WHERE id=%s", (row_id,))
+            else:
+                c.execute("SELECT qty FROM inventory WHERE code=%s AND (project=%s OR project_name=%s) LIMIT 1", (code, item_source_proj, item_source_proj))
             res = c.fetchone()
             current_qty = float(res['qty']) if res else 0.0
 
@@ -608,7 +612,11 @@ def save_invoice_web(recipient, project_name, cart):
                 conn.rollback()
                 return False
 
-            c.execute("UPDATE inventory SET qty = qty - %s WHERE code=%s AND (project=%s OR project_name=%s)", (qty, code, item_source_proj, item_source_proj))
+            if row_id:
+                c.execute("UPDATE inventory SET qty = qty - %s WHERE id=%s", (qty, row_id))
+            else:
+                c.execute("UPDATE inventory SET qty = qty - %s WHERE code=%s AND (project=%s OR project_name=%s) LIMIT 1", (qty, code, item_source_proj, item_source_proj))
+
             c.execute("""
                 INSERT INTO transactions (date, doc_no, code, item, qty, type, person, project, unit, price, supplier)
                 VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
