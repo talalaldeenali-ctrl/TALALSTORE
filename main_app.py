@@ -202,6 +202,11 @@ def init_db():
             except Exception:
                 pass
 
+            try:
+                c.execute(f"ALTER TABLE stock_audit_log {col_def}")
+            except Exception:
+                pass
+
         c.execute("""CREATE TABLE IF NOT EXISTS vendors (
             id INT AUTO_INCREMENT PRIMARY KEY,
             vendor_name VARCHAR(255) UNIQUE
