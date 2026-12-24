@@ -1090,7 +1090,7 @@ if st.session_state.get('logged_in', False):
                         st.markdown('<div style="margin-top: 25px;"></div>', unsafe_allow_html=True)
                         if st.button(t("➕ Add", "➕ إضافة"), key=f"add_{unique_key}", use_container_width=True, disabled=is_disabled):
                             st.session_state['cart_items'].append({
-                                'code': r['code'], 'item': r['item'], 'project': item_proj,
+                                'id': r['id'], 'code': r['code'], 'item': r['item'], 'project': item_proj,
                                 'qty': q_val, 'unit': r['unit'], 'price': r['price'], 'supplier': r['supplier']
                             })
                             st.rerun()
