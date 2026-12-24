@@ -188,7 +188,7 @@ def init_db():
             employee VARCHAR(255),
             audit_date DATETIME DEFAULT CURRENT_TIMESTAMP
         )""")
-         for col_def in [
+        for col_def in [
             "ADD COLUMN code VARCHAR(255)",
             "ADD COLUMN item VARCHAR(255)",
             "ADD COLUMN system_qty DOUBLE",
