@@ -188,6 +188,20 @@ def init_db():
             employee VARCHAR(255),
             audit_date DATETIME DEFAULT CURRENT_TIMESTAMP
         )""")
+                for col_def in [
+            "ADD COLUMN code VARCHAR(255)",
+            "ADD COLUMN item VARCHAR(255)",
+            "ADD COLUMN system_qty DOUBLE",
+            "ADD COLUMN real_qty DOUBLE",
+            "ADD COLUMN difference DOUBLE",
+            "ADD COLUMN reason VARCHAR(255)",
+            "ADD COLUMN employee VARCHAR(255)"
+        ]:
+            try:
+                c.execute(f"ALTER TABLE stock_audit_log {col_def}")
+            except Exception:
+                pass
+
         c.execute("""CREATE TABLE IF NOT EXISTS vendors (
             id INT AUTO_INCREMENT PRIMARY KEY,
             vendor_name VARCHAR(255) UNIQUE
